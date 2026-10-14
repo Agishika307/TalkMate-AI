@@ -10,7 +10,14 @@ export function getDb() {
 }
 
 export async function initDb() {
-  pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const isLocalDb = !process.env.DATABASE_URL || 
+    process.env.DATABASE_URL.includes('localhost') || 
+    process.env.DATABASE_URL.includes('127.0.0.1');
+
+  pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: isLocalDb ? false : { rejectUnauthorized: false },
+  });
 
   // Test connection
   const client = await pool.connect();
