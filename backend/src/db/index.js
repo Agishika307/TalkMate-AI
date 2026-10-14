@@ -1,0 +1,103 @@
+import pg from 'pg';
+const { Pool } = pg;
+
+let pool;
+
+export function getDb() {
+  if (!pool) throw new Error('DB not initialised — call initDb() first');
+  return pool;
+}
+
+export async function initDb() {
+  pool = new Pool({ connectionString: process.env.DATABASE_URL });
+
+  // Test connection
+  const client = await pool.connect();
+  try {
+    await client.query('SELECT 1');
+    console.log('? PostgreSQL connected');
+    await createTables(client);
+  } finally {
+    client.release();
+  }
+}
+
+async function createTables(client) {
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS users (
+      id          TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+      name        TEXT,
+      email       TEXT UNIQUE,
+      level       TEXT DEFAULT 'intermediate',
+      xp          INTEGER DEFAULT 0,
+      coins       INTEGER DEFAULT 0,
+      streak      INTEGER DEFAULT 0,
+      last_active TIMESTAMPTZ DEFAULT NOW(),
+      created_at  TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      id              TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+      user_id         TEXT NOT NULL,
+      mode            TEXT DEFAULT 'general',
+      role            TEXT,
+      status          TEXT DEFAULT 'active',
+      duration        INTEGER DEFAULT 0,
+      grammar_score   DOUBLE PRECISION,
+      fluency_score   DOUBLE PRECISION,
+      vocabulary_score DOUBLE PRECISION,
+      overall_score   DOUBLE PRECISION,
+      started_at      TIMESTAMPTZ DEFAULT NOW(),
+      ended_at        TIMESTAMPTZ
+    );
+
+    CREATE TABLE IF NOT EXISTS conversation_messages (
+      id            TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+      session_id    TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+      role          TEXT NOT NULL,
+      content       TEXT NOT NULL,
+      audio_url     TEXT,
+      feedback_json JSONB,
+      scores_json   JSONB,
+      created_at    TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS vocabulary_words (
+      id               TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+      user_id          TEXT NOT NULL,
+      word             TEXT NOT NULL,
+      meaning          TEXT,
+      hindi_translation TEXT,
+      example_sentence TEXT,
+      synonyms         TEXT[],
+      antonyms         TEXT[],
+      mastered         BOOLEAN DEFAULT false,
+      created_at       TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS interview_reports (
+      id              TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+      user_id         TEXT NOT NULL,
+      session_id      TEXT REFERENCES sessions(id),
+      role            TEXT,
+      overall_score   DOUBLE PRECISION,
+      grammar_score   DOUBLE PRECISION,
+      fluency_score   DOUBLE PRECISION,
+      confidence_score DOUBLE PRECISION,
+      strengths       TEXT[],
+      improvements    TEXT[],
+      created_at      TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS daily_progress (
+      id              TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+      user_id         TEXT NOT NULL,
+      date            DATE DEFAULT CURRENT_DATE,
+      minutes_practiced INTEGER DEFAULT 0,
+      messages_sent   INTEGER DEFAULT 0,
+      xp_earned       INTEGER DEFAULT 0,
+      UNIQUE(user_id, date)
+    );
+  `);
+  console.log('? Tables ready');
+}
