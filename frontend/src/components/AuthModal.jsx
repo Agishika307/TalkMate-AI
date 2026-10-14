@@ -5,8 +5,6 @@ import { auth, googleProvider } from '../firebase';
 import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 
 export default function AuthModal({ isOpen, onClose, initialMode = 'signup', onAuthSuccess }) {
-  if (!isOpen) return null;
-
   const [mode, setMode] = useState(initialMode); // 'signup' | 'login'
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -207,6 +205,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'signup', onA
       setIsLoading(false);
     }
   };
+
+  if (!isOpen) return null;
 
   return (
     <div style={{
