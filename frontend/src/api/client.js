@@ -73,14 +73,17 @@ export async function loginUser(email, _password) {
   }
 }
 
-export async function loginWithGoogle(idToken) {
-  if (!idToken) {
-    throw new Error('Google ID token is required for authentication');
+export async function loginWithGoogle(idToken, code) {
+  if (!idToken && !code) {
+    throw new Error('Google authentication credential is required');
   }
 
   return await request('/api/auth/google', {
     method: 'POST',
-    body: JSON.stringify({ idToken }),
+    body: JSON.stringify({
+      idToken: idToken || undefined,
+      code: code || undefined,
+    }),
   });
 }
 

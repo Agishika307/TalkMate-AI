@@ -47,18 +47,23 @@ router.post('/login', async (req, res, next) => {
 });
 
 // POST /api/auth/google
-// Securely verifies Google ID token using Google public certs and creates/links/authenticates user
+// Securely verifies Google ID token or exchanges authorization code using Google public certs
 router.post('/google', async (req, res, next) => {
   try {
-    const { idToken } = req.body;
-    if (!idToken) {
-      return res.status(400).json({ error: 'Google ID token (idToken) is required' });
+    const { idToken, code, redirectUri } = req.body;
+    if (!idToken && !code) {
+      return res.status(400).json({ error: 'Google ID token (idToken) or authorization code (code) is required' });
     }
 
     // Cryptographic verification of token signature, expiration, issuer, audience
     let verified;
     try {
-      verified = await verifyGoogleIdToken(idToken);
+      if (idToken) {
+        verified = await verifyGoogleIdToken(idToken);
+      } else {
+        const { verifyGoogleAuthCode } = await import('../services/googleAuth.js');
+        verified = await verifyGoogleAuthCode(code, redirectUri);
+      }
     } catch (verifyErr) {
       const status = verifyErr.status || 401;
       return res.status(status).json({ error: verifyErr.message });

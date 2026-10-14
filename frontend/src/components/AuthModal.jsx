@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Mail, Lock, User, ArrowRight, CheckCircle2, Sparkles, Loader2, AlertCircle } from 'lucide-react';
 import { signupUser, loginUser, loginWithGoogle } from '../api/client';
-import { auth, googleProvider } from '../firebase';
-import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 
 export default function AuthModal({ isOpen, onClose, initialMode = 'signup', onAuthSuccess }) {
   const [mode, setMode] = useState(initialMode); // 'signup' | 'login'
@@ -12,6 +10,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'signup', onA
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [hasGsiRendered, setHasGsiRendered] = useState(false);
 
   const googleBtnContainerRef = useRef(null);
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
@@ -59,8 +58,9 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'signup', onA
           // Render official GIS button if container is present
           if (googleBtnContainerRef.current) {
             googleBtnContainerRef.current.innerHTML = '';
+            const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
             window.google.accounts.id.renderButton(googleBtnContainerRef.current, {
-              theme: 'outline',
+              theme: isDark ? 'filled_black' : 'outline',
               size: 'large',
               type: 'standard',
               text: 'continue_with',
@@ -68,6 +68,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'signup', onA
               logo_alignment: 'left',
               width: 376,
             });
+            if (isMounted) setHasGsiRendered(true);
           }
         } catch (err) {
           console.warn('Google Identity Services notice:', err);
@@ -93,77 +94,75 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'signup', onA
     return () => {
       isMounted = false;
     };
-  }, [isOpen, googleClientId, mode]);
+  }, [isOpen, googleClientId, mode, onAuthSuccess, onClose]);
 
-  // Handle Google Sign In button click
+  // Handle Google Sign In button click (Popup flow via GIS oauth2 code client)
   const handleGoogleSignInClick = async () => {
     if (isLoading || isGoogleLoading) return; // Prevent duplicate submissions
 
     setError('');
+
+    if (!googleClientId) {
+      setError('Google Sign-In is not configured yet. Please set VITE_GOOGLE_CLIENT_ID in frontend/.env.');
+      return;
+    }
+
     setIsGoogleLoading(true);
 
     try {
-      // 1. If Google Identity Services Prompt is available
-      if (window.google?.accounts?.id && googleClientId) {
+      // 1. Use Google Identity Services OAuth 2.0 popup code client
+      if (typeof window !== 'undefined' && window.google?.accounts?.oauth2) {
+        const client = window.google.accounts.oauth2.initCodeClient({
+          client_id: googleClientId,
+          scope: 'openid email profile',
+          ux_mode: 'popup',
+          callback: async (response) => {
+            if (response?.error) {
+              if (response.error === 'popup_closed_by_user') {
+                setIsGoogleLoading(false);
+                return;
+              }
+              setError(`Google Sign-In error: ${response.error}`);
+              setIsGoogleLoading(false);
+              return;
+            }
+
+            if (response?.code) {
+              try {
+                const res = await loginWithGoogle(null, response.code);
+                if (res && res.user) {
+                  onAuthSuccess(res.user);
+                  onClose();
+                } else if (res && res.error) {
+                  setError(res.error);
+                }
+              } catch (err) {
+                setError(err.message || 'Google authentication failed on server.');
+              } finally {
+                setIsGoogleLoading(false);
+              }
+            }
+          },
+        });
+        client.requestCode();
+        return;
+      }
+
+      // 2. Prompt One Tap if oauth2 object not yet initialized
+      if (window.google?.accounts?.id) {
         window.google.accounts.id.prompt((notification) => {
           if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-            // If One-Tap prompt is skipped or closed, fall back to Firebase or popup
-            triggerFallbackGoogleOAuth();
+            setIsGoogleLoading(false);
+            setError('Google account picker prompt was dismissed or blocked. Please allow popups.');
           }
         });
         return;
       }
 
-      // 2. Fallback to Firebase Google popup if GIS is not configured or prompt unavailable
-      await triggerFallbackGoogleOAuth();
+      throw new Error('Google Identity Services is still loading. Please check your internet connection.');
     } catch (err) {
-      handleGoogleError(err);
-    }
-  };
-
-  const triggerFallbackGoogleOAuth = async () => {
-    try {
-      // Check if Firebase is available
-      if (auth && googleProvider) {
-        googleProvider.setCustomParameters({ prompt: 'select_account' });
-        const result = await signInWithPopup(auth, googleProvider);
-        const credential = GoogleAuthProvider.credentialFromResult(result);
-        
-        // Retrieve ID token for backend cryptographic verification
-        const idToken = credential?.idToken || (await result.user.getIdToken());
-
-        if (!idToken) {
-          throw new Error('Could not retrieve Google ID token from sign-in.');
-        }
-
-        // Verify ID token on backend
-        const res = await loginWithGoogle(idToken);
-        if (res && res.user) {
-          onAuthSuccess(res.user);
-          onClose();
-        } else if (res && res.error) {
-          setError(res.error);
-        }
-      } else {
-        throw new Error('Google OAuth client is not configured. Please set VITE_GOOGLE_CLIENT_ID in frontend/.env.');
-      }
-    } catch (err) {
-      handleGoogleError(err);
-    } finally {
       setIsGoogleLoading(false);
-    }
-  };
-
-  const handleGoogleError = (err) => {
-    setIsGoogleLoading(false);
-    if (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request') {
-      // User closed the popup window deliberately
-      return;
-    }
-    if (err.code === 'auth/configuration-not-found' || err.code === 'auth/operation-not-allowed') {
-      setError('Google Sign-In is not enabled yet in your configuration. Please set GOOGLE_CLIENT_ID in backend/.env and VITE_GOOGLE_CLIENT_ID in frontend/.env.');
-    } else {
-      setError(err.message || 'Google authentication failed. Please try again or use email sign-in.');
+      setError(err.message || 'Google authentication failed. Please try again.');
     }
   };
 
@@ -476,35 +475,47 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'signup', onA
           <div style={{ flex: 1, height: '1px', background: 'var(--border-glass)' }} />
         </div>
 
-        {/* Google Identity Services Hidden / Auto-mount Container if configured */}
-        <div ref={googleBtnContainerRef} style={{ display: 'none' }} />
+        {/* Google Identity Services Rendered Button Container */}
+        <div
+          ref={googleBtnContainerRef}
+          style={{
+            display: hasGsiRendered ? 'flex' : 'none',
+            justifyContent: 'center',
+            width: '100%',
+            overflow: 'hidden',
+            borderRadius: '10px',
+            minHeight: '44px'
+          }}
+        />
 
-        {/* Continue with Google Button: Professional, official Google 'G' icon, responsive in Light & Dark Mode */}
-        <button
-          type="button"
-          onClick={handleGoogleSignInClick}
-          disabled={isLoading || isGoogleLoading}
-          className="btn-google"
-          aria-label="Continue with Google"
-        >
-          {isGoogleLoading ? (
-            <>
-              <Loader2 size={18} className="animate-spin" />
-              <span>Verifying with Google...</span>
-            </>
-          ) : (
-            <>
-              {/* Official Google 4-Color 'G' Icon */}
-              <svg width="19" height="19" viewBox="0 0 24 24" style={{ flexShrink: 0 }}>
-                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-              </svg>
-              <span>Continue with Google</span>
-            </>
-          )}
-        </button>
+        {/* Fallback / Custom Continue with Google Button (when GIS button is loading) */}
+        {!hasGsiRendered && (
+          <button
+            type="button"
+            onClick={handleGoogleSignInClick}
+            disabled={isLoading || isGoogleLoading}
+            className="btn-google"
+            aria-label="Continue with Google"
+          >
+            {isGoogleLoading ? (
+              <>
+                <Loader2 size={18} className="animate-spin" />
+                <span>Verifying with Google...</span>
+              </>
+            ) : (
+              <>
+                {/* Official Google 4-Color 'G' Icon */}
+                <svg width="19" height="19" viewBox="0 0 24 24" style={{ flexShrink: 0 }}>
+                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+                </svg>
+                <span>Continue with Google</span>
+              </>
+            )}
+          </button>
+        )}
 
         {/* Benefits footer */}
         <div style={{

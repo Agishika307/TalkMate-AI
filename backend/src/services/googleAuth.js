@@ -2,9 +2,9 @@ import { OAuth2Client } from 'google-auth-library';
 
 let clientInstance = null;
 
-function getClient(clientId) {
-  if (!clientInstance) {
-    clientInstance = new OAuth2Client(clientId);
+function getClient(clientId, clientSecret, redirectUri) {
+  if (!clientInstance || clientSecret) {
+    clientInstance = new OAuth2Client(clientId, clientSecret, redirectUri || 'postmessage');
   }
   return clientInstance;
 }
@@ -78,4 +78,48 @@ export async function verifyGoogleIdToken(idToken) {
     picture: payload.picture || null,
     emailVerified: true,
   };
+}
+
+/**
+ * Exchange an OAuth authorization code for Google tokens and verify the identity.
+ *
+ * @param {string} code - The Google OAuth authorization code
+ * @param {string} redirectUri - The redirect URI or 'postmessage'
+ * @returns {Promise<{ sub: string, email: string, name: string, picture: string|null, emailVerified: boolean }>}
+ */
+export async function verifyGoogleAuthCode(code, redirectUri) {
+  if (!code || typeof code !== 'string') {
+    const error = new Error('Google authorization code (code) is required');
+    error.status = 400;
+    throw error;
+  }
+
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+
+  if (!clientId) {
+    const error = new Error('Server configuration error: GOOGLE_CLIENT_ID is not configured');
+    error.status = 500;
+    throw error;
+  }
+
+  const client = new OAuth2Client(clientId, clientSecret, redirectUri || 'postmessage');
+
+  let tokens;
+  try {
+    const res = await client.getToken(code);
+    tokens = res.tokens;
+  } catch (err) {
+    const error = new Error(`Failed to exchange Google authorization code: ${err.message}`);
+    error.status = 401;
+    throw error;
+  }
+
+  if (!tokens?.id_token) {
+    const error = new Error('Google did not return an ID token for this authorization code');
+    error.status = 401;
+    throw error;
+  }
+
+  return await verifyGoogleIdToken(tokens.id_token);
 }

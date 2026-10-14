@@ -17,17 +17,42 @@ const app = express();
 const PORT = process.env.PORT || 8000;
 
 // ─── CORS ─────────────────────────────────────────────────────────────────────
-const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:3000').split(',').map(o => o.trim());
+const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:3000,http://localhost:5173')
+  .split(',')
+  .map(o => o.trim())
+  .filter(Boolean);
+
 app.use(cors({
   origin: (origin, cb) => {
-    // Allow non-browser requests (Postman, curl, server-to-server)
     if (!origin) return cb(null, true);
-    // In development, allow localhost and local network origins
-    if (process.env.NODE_ENV !== 'production') return cb(null, true);
-    if (allowedOrigins.includes(origin)) return cb(null, true);
+
+    // Allow localhost and local loopback on any port
+    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+      return cb(null, true);
+    }
+
+    // Allow all Vercel deployment domains (*.vercel.app)
+    try {
+      const hostname = new URL(origin).hostname;
+      if (hostname.endsWith('.vercel.app')) {
+        return cb(null, true);
+      }
+    } catch {}
+
+    // Check explicitly configured origins
+    if (allowedOrigins.includes(origin)) {
+      return cb(null, true);
+    }
+
+    if (process.env.NODE_ENV !== 'production') {
+      return cb(null, true);
+    }
+
     cb(new Error(`CORS blocked: ${origin}`));
   },
   credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
 }));
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
