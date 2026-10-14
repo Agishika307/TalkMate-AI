@@ -4,7 +4,7 @@ const { Pool } = pg;
 let pool;
 
 export function getDb() {
-  if (!pool) throw new Error('DB not initialised — call initDb() first');
+  if (!pool) throw new Error('DB not initialised - call initDb() first');
   return pool;
 }
 
@@ -15,7 +15,7 @@ export async function initDb() {
   const client = await pool.connect();
   try {
     await client.query('SELECT 1');
-    console.log('? PostgreSQL connected');
+    console.log('PostgreSQL connected');
     await createTables(client);
   } finally {
     client.release();
@@ -25,16 +25,27 @@ export async function initDb() {
 async function createTables(client) {
   await client.query(`
     CREATE TABLE IF NOT EXISTS users (
-      id          TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
-      name        TEXT,
-      email       TEXT UNIQUE,
-      level       TEXT DEFAULT 'intermediate',
-      xp          INTEGER DEFAULT 0,
-      coins       INTEGER DEFAULT 0,
-      streak      INTEGER DEFAULT 0,
-      last_active TIMESTAMPTZ DEFAULT NOW(),
-      created_at  TIMESTAMPTZ DEFAULT NOW()
+      id            TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+      name          TEXT,
+      email         TEXT UNIQUE,
+      google_id     TEXT UNIQUE,
+      image         TEXT,
+      avatar_url    TEXT,
+      level         TEXT DEFAULT 'intermediate',
+      current_level INTEGER DEFAULT 1,
+      xp            INTEGER DEFAULT 0,
+      coins         INTEGER DEFAULT 0,
+      streak        INTEGER DEFAULT 0,
+      last_active   TIMESTAMPTZ DEFAULT NOW(),
+      created_at    TIMESTAMPTZ DEFAULT NOW()
     );
+
+    -- Apply migrations to existing tables if needed
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS google_id TEXT UNIQUE;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS image TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS current_level INTEGER DEFAULT 1;
+    CREATE INDEX IF NOT EXISTS idx_users_google_id ON users(google_id);
 
     CREATE TABLE IF NOT EXISTS sessions (
       id              TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -99,5 +110,5 @@ async function createTables(client) {
       UNIQUE(user_id, date)
     );
   `);
-  console.log('? Tables ready');
+  console.log('Tables ready');
 }

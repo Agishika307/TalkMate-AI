@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mic, Sparkles, Flame, Coins, Award, LogOut, User, LogIn } from 'lucide-react';
+import { Mic, Sparkles, Flame, Coins, Award, LogOut, Sun, Moon, LogIn } from 'lucide-react';
 
 export default function Navbar({
   activeTab,
@@ -8,13 +8,16 @@ export default function Navbar({
   currentUser,
   onLogout,
   onOpenAuth,
-  onOpenLanding
+  onOpenLanding,
+  theme = 'dark',
+  toggleTheme,
+  showNavLinks = true
 }) {
   const tabs = [
     { id: 'conversation', label: 'Voice AI Coach', icon: Mic },
     { id: 'interview', label: 'Mock Interview', icon: Award },
-    { id: 'vocabulary', label: 'Vocabulary Notebook', icon: Sparkles },
-    { id: 'progress', label: 'Analytics & Leaderboard', icon: Flame },
+    { id: 'vocabulary', label: 'Vocabulary', icon: Sparkles },
+    { id: 'progress', label: 'Analytics', icon: Flame },
   ];
 
   return (
@@ -50,7 +53,7 @@ export default function Navbar({
         </div>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <h1 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>
+            <h1 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
               TalkMate<span className="gradient-text">.AI</span>
             </h1>
           </div>
@@ -60,39 +63,41 @@ export default function Navbar({
         </div>
       </div>
 
-      {/* Navigation Tabs */}
-      <nav style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        {tabs.map(tab => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '8px 16px',
-                borderRadius: '10px',
-                border: 'none',
-                background: isActive ? 'rgba(99, 102, 241, 0.2)' : 'transparent',
-                color: isActive ? '#ffffff' : 'var(--text-muted)',
-                fontWeight: isActive ? 600 : 500,
-                fontSize: '0.9rem',
-                cursor: 'pointer',
-                transition: 'all 0.2s ease',
-                outline: isActive ? '1px solid rgba(99, 102, 241, 0.4)' : 'none'
-              }}
-            >
-              <Icon size={16} color={isActive ? 'var(--accent-cyan)' : 'currentColor'} />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+      {/* Navigation Tabs (optional if sidebar is present or for desktop) */}
+      {showNavLinks && (
+        <nav style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {tabs.map(tab => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab && setActiveTab(tab.id)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '8px 16px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  background: isActive ? 'rgba(99, 102, 241, 0.2)' : 'transparent',
+                  color: isActive ? '#ffffff' : 'var(--text-muted)',
+                  fontWeight: isActive ? 600 : 500,
+                  fontSize: '0.9rem',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease',
+                  outline: isActive ? '1px solid rgba(99, 102, 241, 0.4)' : 'none'
+                }}
+              >
+                <Icon size={16} color={isActive ? 'var(--accent-cyan)' : 'currentColor'} />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
-      {/* Status, User & Actions */}
+      {/* Status, Theme Switcher, User & Actions */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
         {/* Status indicator */}
         <div style={{
@@ -110,6 +115,28 @@ export default function Navbar({
           <span className="pulse-dot" style={{ backgroundColor: isBackendConnected ? 'var(--accent-emerald)' : 'var(--accent-amber)' }}></span>
           <span>{isBackendConnected ? 'AI Coach Online' : 'Connecting...'}</span>
         </div>
+
+        {/* Theme Toggle Button */}
+        {toggleTheme && (
+          <button
+            onClick={toggleTheme}
+            title={theme === 'dark' ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            style={{
+              background: 'rgba(255, 255, 255, 0.06)',
+              border: '1px solid var(--border-glass)',
+              color: 'var(--text-main)',
+              borderRadius: '10px',
+              padding: '8px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              transition: 'all 0.2s'
+            }}
+          >
+            {theme === 'dark' ? <Sun size={17} color="#fbbf24" /> : <Moon size={17} color="#6366f1" />}
+          </button>
+        )}
 
         {/* User Profile / Stats */}
         {currentUser ? (
@@ -176,7 +203,7 @@ export default function Navbar({
                   (currentUser.name || 'U').charAt(0).toUpperCase()
                 )}
               </div>
-              <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>
+              <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-main)' }}>
                 {currentUser.name || 'Learner'}
               </span>
               <button

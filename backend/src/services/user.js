@@ -21,26 +21,59 @@ export async function getUserById(userId) {
 }
 
 export async function getUserByEmail(email) {
+  if (!email) return null;
   const db = getDb();
-  const { rows } = await db.query('SELECT * FROM users WHERE email = $1', [email]);
+  const { rows } = await db.query(
+    'SELECT * FROM users WHERE LOWER(email) = LOWER($1)',
+    [email.trim()]
+  );
+  return rows[0] ?? null;
+}
+
+export async function getUserByGoogleId(googleId) {
+  if (!googleId) return null;
+  const db = getDb();
+  const { rows } = await db.query(
+    'SELECT * FROM users WHERE google_id = $1',
+    [googleId]
+  );
   return rows[0] ?? null;
 }
 
 export async function createUser({ name, email, googleId, avatarUrl }) {
   const db = getDb();
   const id = uuidv4();
+  const cleanEmail = email ? email.trim().toLowerCase() : null;
+  const displayName = name ? name.trim() : (cleanEmail ? cleanEmail.split('@')[0] : 'Learner');
+
   const { rows } = await db.query(
-    `INSERT INTO users (id, name, email, level, current_level, xp, coins, streak, google_id, image)
-     VALUES ($1, $2, $3, 'intermediate', 1, 0, 0, 0, $4, $5) RETURNING *`,
-    [id, name, email, googleId || null, avatarUrl || null]
+    `INSERT INTO users (id, name, email, level, current_level, xp, coins, streak, google_id, image, avatar_url, last_active)
+     VALUES ($1, $2, $3, 'intermediate', 1, 0, 0, 0, $4, $5, $5, NOW()) RETURNING *`,
+    [id, displayName, cleanEmail, googleId || null, avatarUrl || null]
   );
   return rows[0];
+}
+
+export async function linkGoogleAccount(userId, googleId, avatarUrl, name) {
+  const db = getDb();
+  const { rows } = await db.query(
+    `UPDATE users
+     SET google_id = $1,
+         image = COALESCE(image, $2),
+         avatar_url = COALESCE(avatar_url, $2),
+         name = CASE WHEN name IS NULL OR name = '' THEN $3 ELSE name END,
+         last_active = NOW()
+     WHERE id = $4
+     RETURNING *`,
+    [googleId, avatarUrl || null, name || null, userId]
+  );
+  return rows[0] ?? null;
 }
 
 export async function addXp(userId, xp, coins = 0) {
   const db = getDb();
   await db.query(
-    `UPDATE users SET xp = xp + $1, coins = coins + $2 WHERE id = $3`,
+    `UPDATE users SET xp = xp + $1, coins = coins + $2, last_active = NOW() WHERE id = $3`,
     [xp, coins, userId]
   );
 

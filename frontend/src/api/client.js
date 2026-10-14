@@ -71,33 +71,15 @@ export async function loginUser(email, _password) {
   }
 }
 
-export async function loginWithGoogle(googleProfile = {}) {
-  try {
-    return await request('/api/auth/google', {
-      method: 'POST',
-      body: JSON.stringify({
-        email: googleProfile.email,
-        name: googleProfile.name,
-        avatarUrl: googleProfile.avatarUrl || googleProfile.picture || null,
-        googleId: googleProfile.googleId || googleProfile.sub || null,
-      }),
-    });
-  } catch (err) {
-    if (err.status) throw err;
-    const email = googleProfile.email || 'user@gmail.com';
-    return {
-      user: {
-        id: `u_${Date.now()}`,
-        name: googleProfile.name || email.split('@')[0],
-        email,
-        level: 'intermediate',
-        xp: 50,
-        streak: 1,
-        coins: 10,
-        avatarUrl: googleProfile.avatarUrl || googleProfile.picture || null,
-      },
-    };
+export async function loginWithGoogle(idToken) {
+  if (!idToken) {
+    throw new Error('Google ID token is required for authentication');
   }
+
+  return await request('/api/auth/google', {
+    method: 'POST',
+    body: JSON.stringify({ idToken }),
+  });
 }
 
 // ─── Conversation ─────────────────────────────────────────────────────────────

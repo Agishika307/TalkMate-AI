@@ -1,5 +1,12 @@
 import { Router } from 'express';
-import { getUserByEmail, createUser, getOrCreateUser } from '../services/user.js';
+import {
+  getUserByEmail,
+  getUserByGoogleId,
+  createUser,
+  linkGoogleAccount,
+  getOrCreateUser,
+} from '../services/user.js';
+import { verifyGoogleIdToken } from '../services/googleAuth.js';
 
 const router = Router();
 
@@ -40,31 +47,69 @@ router.post('/login', async (req, res, next) => {
 });
 
 // POST /api/auth/google
-// Seamlessly signs in or automatically creates account if first time
+// Securely verifies Google ID token using Google public certs and creates/links/authenticates user
 router.post('/google', async (req, res, next) => {
   try {
-    const { email, name, avatarUrl, googleId } = req.body;
-    if (!email) return res.status(400).json({ error: 'Google email is required' });
+    const { idToken } = req.body;
+    if (!idToken) {
+      return res.status(400).json({ error: 'Google ID token (idToken) is required' });
+    }
 
-    let user = await getUserByEmail(email);
-    if (!user) {
-      // Auto-register new Google user
-      user = await createUser({
-        name: name || email.split('@')[0],
-        email,
-        googleId,
-        avatarUrl,
+    // Cryptographic verification of token signature, expiration, issuer, audience
+    let verified;
+    try {
+      verified = await verifyGoogleIdToken(idToken);
+    } catch (verifyErr) {
+      const status = verifyErr.status || 401;
+      return res.status(status).json({ error: verifyErr.message });
+    }
+
+    const { sub, email, name, picture } = verified;
+
+    // 1. Check if user already exists with this Google sub
+    let user = await getUserByGoogleId(sub);
+    if (user) {
+      return res.json({
+        message: 'Google sign-in successful',
+        user: {
+          ...user,
+          avatarUrl: user.avatar_url || user.image || picture,
+        },
       });
     }
 
-    return res.json({
-      message: 'Google authentication successful',
+    // 2. Account linking: Check if user exists with the verified Google email
+    const existingByEmail = await getUserByEmail(email);
+    if (existingByEmail) {
+      // Safely link Google sub to existing user profile
+      user = await linkGoogleAccount(existingByEmail.id, sub, picture, name);
+      return res.json({
+        message: 'Google account linked successfully',
+        user: {
+          ...user,
+          avatarUrl: user.avatar_url || user.image || picture,
+        },
+      });
+    }
+
+    // 3. New user registration via Google
+    user = await createUser({
+      name,
+      email,
+      googleId: sub,
+      avatarUrl: picture,
+    });
+
+    return res.status(201).json({
+      message: 'Google registration successful',
       user: {
         ...user,
-        avatarUrl: avatarUrl || user.image || null,
+        avatarUrl: user.avatar_url || user.image || picture,
       },
     });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 export default router;
