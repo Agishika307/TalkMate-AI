@@ -1,5 +1,7 @@
 // TalkMate AI — Unified API Client (Node.js + Express backend)
 
+import { evaluateSpeechInput } from './linguisticEngine';
+
 export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 export const WS_BASE_URL = API_BASE_URL.replace(/^http/, 'ws');
 
@@ -110,17 +112,8 @@ export async function sendChatMessage(message, history = [], mode = 'general', r
     } catch { /* fall through to fallback */ }
   }
 
-  // Offline fallback
-  return {
-    content: `Great attempt! "${message}" — very well expressed. Keep going! What else would you like to talk about?`,
-    conversational: `Great attempt! Keep practicing — you're improving every session!`,
-    feedback: {
-      original: message,
-      corrected: message,
-      explanation: 'Your sentence structure is solid. Try adding more descriptive adjectives.',
-    },
-    scores: { grammar: 8.5, fluency: 8.2, vocabulary: 8.0, confidence: 8.5, overall: 8.3 },
-  };
+  // Intelligent speech & grammar evaluation fallback
+  return evaluateSpeechInput(message);
 }
 
 export async function endConversationSession(sessionId, duration = 0) {

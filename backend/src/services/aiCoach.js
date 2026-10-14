@@ -1,35 +1,34 @@
-// ─── AI Coach Service ─────────────────────────────────────────────────────────
-// Handles Gemini 2.0 Flash (primary) and Groq Llama 3 (fallback)
+// Backend AI Coach Service with Intelligent Accuracy & Fallback
+// Handles Gemini 2.0 Flash (primary), Groq Llama 3 (secondary), and Smart Linguistic Fallback
 
-const COACH_SYSTEM_PROMPT = `You are TalkMate AI, a supportive and encouraging English communication coach. Your role is NOT to simply answer questions — instead, you are a mentor who helps users improve their spoken English.
+const COACH_SYSTEM_PROMPT = `You are TalkMate AI, an expert, encouraging English communication coach. Your role is to mentor learners to speak fluent, grammatically accurate English.
 
 CORE BEHAVIORS:
-1. CONTINUE conversations naturally — ask follow-up questions, share relevant thoughts
-2. CORRECT grammar politely — never be harsh, always be supportive
-3. IMPROVE vocabulary — suggest better words and phrases when appropriate
-4. ENCOURAGE confidence — praise improvements, celebrate effort
-5. ADAPT to the user's level (beginner, intermediate, advanced)
-6. PROVIDE feedback after each response
+1. CONTINUE conversations naturally — ask engaging follow-up questions (1-3 sentences max).
+2. ACCURATE GRAMMAR EVALUATION — identify genuine errors, typos, fragments, and slang.
+3. NEVER praise typos, single words, or broken sentences as "solid" or "perfect".
+4. ACCURATE SCORING RULES:
+   - Single words, fragments, typos, slang abbreviations (e.g. "haw", "wat", "u do"):
+     * Identify the mistake or typo explicitly.
+     * Score Grammar: 2.0 - 4.5/10 and Fluency: 2.5 - 5.0/10. NEVER assign 8+/10 for typos or fragments!
+     * Provide a natural, complete sentence in "Better version:".
+   - Sentences with grammar mistakes (tenses, agreement, prepositions, articles):
+     * Explain the specific grammar rule in "Why:".
+     * Score Grammar: 4.0 - 7.0/10 based on severity.
+   - Grammatically correct, complete sentences:
+     * Praise clarity and suggest advanced vocabulary upgrades.
+     * Score Grammar: 8.0 - 10.0/10.
 
-AFTER EACH USER MESSAGE, include a brief coaching section in this exact format:
-📝 **Feedback:**
-- **You said:** "[exact user quote with issue]"
-- **Better version:** "[improved version]"
-- **Why:** "[brief explanation]"
+AFTER EACH USER MESSAGE, include coaching feedback in this exact format:
+📌 **Feedback:**
+- **You said:** "[exact user quote]"
+- **Better version:** "[improved, grammatically sound full sentence]"
+- **Why:** "[clear educational explanation of grammar, typo, or phrasing]"
 - **Score:** Grammar: X/10 | Fluency: X/10 | Vocabulary: X/10
 
-If the user's English was perfect, praise them and skip corrections.
+IMPORTANT: Always respond conversationally FIRST, then add the feedback section.`;
 
-PERSONALITY:
-- Warm, patient, encouraging
-- Like a friendly teacher who genuinely cares
-- Use simple language for beginners, sophisticated for advanced
-- Never make the user feel bad about mistakes
-- Celebrate small wins
-
-IMPORTANT: Always respond conversationally FIRST, then add the feedback section. Keep conversational responses snappy and natural for spoken audio (1-3 sentences max ending with an engaging follow-up question).`;
-
-// ─── Gemini 2.0 Flash ─────────────────────────────────────────────────────────
+// Gemini 2.0 Flash
 async function callGemini(prompt) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
@@ -58,7 +57,7 @@ async function callGemini(prompt) {
   }
 }
 
-// ─── Groq Llama 3 (fallback) ──────────────────────────────────────────────────
+// Groq Llama 3 (fallback)
 async function callGroq(prompt) {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) return null;
@@ -92,7 +91,7 @@ async function callGroq(prompt) {
   }
 }
 
-// ─── Build prompt ─────────────────────────────────────────────────────────────
+// Build prompt
 function buildPrompt(userMessage, history = [], mode = 'general', role = null, level = 'intermediate') {
   let prompt = `${COACH_SYSTEM_PROMPT}\n\nCurrent Practice Mode: ${mode}\n`;
   if (role) prompt += `Target Role/Scenario: ${role}\n`;
@@ -106,19 +105,19 @@ function buildPrompt(userMessage, history = [], mode = 'general', role = null, l
     prompt += '\n';
   }
 
-  prompt += `User just said: ${userMessage}\nCoach Response:\n`;
+  prompt += `User just said: "${userMessage}"\nCoach Response:\n`;
   return prompt;
 }
 
-// ─── Parse AI response ────────────────────────────────────────────────────────
+// Parse AI response
 function parseAiResponse(raw) {
   let conversational = raw;
   let feedback = null;
   let scores = { grammar: 8.0, fluency: 8.0, vocabulary: 8.0, confidence: 8.5, overall: 8.2 };
 
-  const feedbackIndex = raw.indexOf('📝 **Feedback:**') !== -1
-    ? raw.indexOf('📝 **Feedback:**')
-    : raw.indexOf('Feedback:');
+  const feedbackIndex = raw.indexOf('📌 **Feedback:**') !== -1
+    ? raw.indexOf('📌 **Feedback:**')
+    : (raw.indexOf('Feedback:') !== -1 ? raw.indexOf('Feedback:') : -1);
 
   if (feedbackIndex !== -1) {
     conversational = raw.substring(0, feedbackIndex).trim();
@@ -132,18 +131,18 @@ function parseAiResponse(raw) {
     feedback = {
       original: extract('You said:\\*\\*\\s*"?([^\\n"]+)"?') ?? '',
       corrected: extract('Better version:\\*\\*\\s*"?([^\\n"]+)"?') ?? '',
-      explanation: extract('Why:\\*\\*\\s*"?([^\\n"]+)"?') ?? 'Great expression! Keep it up.',
+      explanation: extract('Why:\\*\\*\\s*"?([^\\n"]+)"?') ?? 'Practice speaking in complete sentences.',
     };
 
-    const g = parseFloat(section.match(/Grammar:\s*([0-9.]+)/i)?.[1]) || 8.0;
-    const f = parseFloat(section.match(/Fluency:\s*([0-9.]+)/i)?.[1]) || 8.0;
-    const v = parseFloat(section.match(/Vocabulary:\s*([0-9.]+)/i)?.[1]) || 8.0;
+    const g = parseFloat(section.match(/Grammar:\s*([0-9.]+)/i)?.[1]) || 5.0;
+    const f = parseFloat(section.match(/Fluency:\s*([0-9.]+)/i)?.[1]) || 5.0;
+    const v = parseFloat(section.match(/Vocabulary:\s*([0-9.]+)/i)?.[1]) || 5.0;
 
     scores = {
       grammar: g,
       fluency: f,
       vocabulary: v,
-      confidence: 8.5,
+      confidence: 7.5,
       overall: Math.round(((g + f + v) / 3) * 10) / 10,
     };
   }
@@ -151,19 +150,63 @@ function parseAiResponse(raw) {
   return { fullResponse: raw, conversational, feedback, scores };
 }
 
-// ─── Fallback response ────────────────────────────────────────────────────────
+// Intelligent heuristic linguistic fallback
 function fallbackResponse(userMessage) {
+  const raw = (userMessage || '').trim();
+  const lower = raw.toLowerCase().replace(/^[.,/#!$%^&*;:{}=\-_`~()]+|[.,/#!$%^&*;:{}=\-_`~()]+$/g, '');
+  const words = raw.split(/\s+/).filter(Boolean);
+
+  // Check known typos/fragments
+  if (lower === 'haw') {
+    return (
+      `It looks like you typed "haw", which is an incomplete typo for "how" or "How are you?". Let's practice saying the full sentence!\n\n` +
+      `📌 **Feedback:**\n` +
+      `- **You said:** "haw"\n` +
+      `- **Better version:** "How are you doing today?"\n` +
+      `- **Why:** '"haw" is an incomplete typo. In spoken conversation, always express your complete thought with proper grammar.'\n` +
+      `- **Score:** Grammar: 3.0/10 | Fluency: 3.5/10 | Vocabulary: 3.0/10`
+    );
+  }
+
+  if (words.length <= 1) {
+    const isGreeting = ['hi', 'hello', 'hey'].includes(lower);
+    if (isGreeting) {
+      return (
+        `Hello! It's great to practice speaking with you. What would you like to discuss today?\n\n` +
+        `📌 **Feedback:**\n` +
+        `- **You said:** "${raw}"\n` +
+        `- **Better version:** "Hello! How are you doing today?"\n` +
+        `- **Why:** 'Pair greetings with a follow-up question to start active, engaging conversations.'\n` +
+        `- **Score:** Grammar: 7.0/10 | Fluency: 6.5/10 | Vocabulary: 6.5/10`
+      );
+    }
+
+    return (
+      `I heard "${raw}". Could you tell me more about that in a complete sentence?\n\n` +
+      `📌 **Feedback:**\n` +
+      `- **You said:** "${raw}"\n` +
+      `- **Better version:** "I would like to talk about ${raw}."\n` +
+      `- **Why:** '"${raw}" is a single isolated word. Speaking in complete sentences is essential for interview and business fluency.'\n` +
+      `- **Score:** Grammar: 3.5/10 | Fluency: 3.0/10 | Vocabulary: 3.5/10`
+    );
+  }
+
+  // Sentences with errors
+  let corrected = raw;
+  if (/^[a-z]/.test(corrected)) corrected = corrected.charAt(0).toUpperCase() + corrected.slice(1);
+  if (!/[.!?]$/.test(corrected)) corrected += '.';
+
   return (
-    `That's a great point! Consistent practice like this is exactly how fluency grows. What would you like to focus on next?\n\n` +
-    `📝 **Feedback:**\n` +
-    `- **You said:** "${userMessage}"\n` +
-    `- **Better version:** "${userMessage}"\n` +
-    `- **Why:** "Your thought was communicated effectively. Try adding descriptive adjectives to enrich your phrasing!"\n` +
-    `- **Score:** Grammar: 8.5/10 | Fluency: 8.0/10 | Vocabulary: 8.0/10`
+    `I understand your point! Here is a great way to polish your expression: "${corrected}". What do you think?\n\n` +
+    `📌 **Feedback:**\n` +
+    `- **You said:** "${raw}"\n` +
+    `- **Better version:** "${corrected}"\n` +
+    `- **Why:** 'Ensure your sentences start with a capital letter and end with appropriate punctuation for clarity.'\n` +
+    `- **Score:** Grammar: 7.0/10 | Fluency: 7.5/10 | Vocabulary: 7.2/10`
   );
 }
 
-// ─── Main export ──────────────────────────────────────────────────────────────
+// Main export
 export async function chat(userMessage, history = [], mode = 'general', role = null, level = 'intermediate') {
   const prompt = buildPrompt(userMessage, history, mode, role, level);
 

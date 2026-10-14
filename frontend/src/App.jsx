@@ -144,22 +144,12 @@ export default function App() {
           </div>
         )}
 
-        <Navbar
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
-          isBackendConnected={isBackendConnected}
-          currentUser={currentUser}
-          onLogout={handleLogout}
-          onOpenAuth={handleOpenAuth}
-          theme={theme}
-          toggleTheme={toggleTheme}
-          showNavLinks={false}
-        />
-
         <LandingPage
           onOpenAuth={handleOpenAuth}
           onTryDemo={handleTryDemo}
           isBackendConnected={isBackendConnected}
+          theme={theme}
+          toggleTheme={toggleTheme}
         />
 
         <AuthModal

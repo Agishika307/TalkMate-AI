@@ -1,7 +1,7 @@
 import React from 'react';
-import { Mic, Award, Sparkles, Flame, CheckCircle, ArrowRight, ShieldCheck, Star, Users, Play, BookOpen } from 'lucide-react';
+import { Mic, Award, Sparkles, Flame, CheckCircle, ArrowRight, ShieldCheck, Star, Users, Play, BookOpen, Sun, Moon } from 'lucide-react';
 
-export default function LandingPage({ onOpenAuth, onTryDemo, isBackendConnected }) {
+export default function LandingPage({ onOpenAuth, onTryDemo, isBackendConnected, theme = 'dark', toggleTheme }) {
   const features = [
     {
       icon: Mic,
@@ -97,6 +97,25 @@ export default function LandingPage({ onOpenAuth, onTryDemo, isBackendConnected 
             <span className="pulse-dot" style={{ backgroundColor: isBackendConnected ? 'var(--accent-emerald)' : 'var(--accent-amber)' }}></span>
             <span>{isBackendConnected ? 'AI Coach Online' : 'Connecting...'}</span>
           </div>
+
+          {toggleTheme && (
+            <button
+              onClick={toggleTheme}
+              title={theme === 'dark' ? "Switch to Light Mode" : "Switch to Dark Mode"}
+              style={{
+                background: 'rgba(255, 255, 255, 0.06)',
+                border: '1px solid var(--border-glass)',
+                borderRadius: '8px',
+                padding: '7px',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+            >
+              {theme === 'dark' ? <Sun size={16} color="#fbbf24" /> : <Moon size={16} color="#6366f1" />}
+            </button>
+          )}
 
           <button
             onClick={() => onOpenAuth('login')}
