@@ -40,18 +40,33 @@ export async function getUserByGoogleId(googleId) {
   return rows[0] ?? null;
 }
 
-export async function createUser({ name, email, googleId, avatarUrl }) {
+export function sanitizeUser(user) {
+  if (!user) return null;
+  const { password_hash, ...safeUser } = user;
+  return safeUser;
+}
+
+export async function createUser({ name, email, passwordHash = null, googleId = null, avatarUrl = null }) {
   const db = getDb();
   const id = uuidv4();
   const cleanEmail = email ? email.trim().toLowerCase() : null;
   const displayName = name ? name.trim() : (cleanEmail ? cleanEmail.split('@')[0] : 'Learner');
 
   const { rows } = await db.query(
-    `INSERT INTO users (id, name, email, level, current_level, xp, coins, streak, google_id, image, avatar_url, last_active)
-     VALUES ($1, $2, $3, 'intermediate', 1, 0, 0, 0, $4, $5, $5, NOW()) RETURNING *`,
-    [id, displayName, cleanEmail, googleId || null, avatarUrl || null]
+    `INSERT INTO users (id, name, email, password_hash, level, current_level, xp, coins, streak, google_id, image, avatar_url, last_active)
+     VALUES ($1, $2, $3, $4, 'intermediate', 1, 0, 0, 0, $5, $6, $6, NOW()) RETURNING *`,
+    [id, displayName, cleanEmail, passwordHash || null, googleId || null, avatarUrl || null]
   );
   return rows[0];
+}
+
+export async function setUserPassword(userId, passwordHash) {
+  const db = getDb();
+  const { rows } = await db.query(
+    `UPDATE users SET password_hash = $1, last_active = NOW() WHERE id = $2 RETURNING *`,
+    [passwordHash, userId]
+  );
+  return rows[0] ?? null;
 }
 
 export async function linkGoogleAccount(userId, googleId, avatarUrl, name) {

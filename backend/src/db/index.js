@@ -39,6 +39,7 @@ async function createTables(client) {
       google_id     TEXT UNIQUE,
       image         TEXT,
       avatar_url    TEXT,
+      password_hash TEXT,
       level         TEXT DEFAULT 'intermediate',
       current_level INTEGER DEFAULT 1,
       xp            INTEGER DEFAULT 0,
@@ -53,6 +54,7 @@ async function createTables(client) {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS image TEXT;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS current_level INTEGER DEFAULT 1;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT;
     CREATE INDEX IF NOT EXISTS idx_users_google_id ON users(google_id);
 
     CREATE TABLE IF NOT EXISTS sessions (

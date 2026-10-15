@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
 import VoiceConversation from './components/VoiceConversation';
 import MockInterview from './components/MockInterview';
@@ -7,9 +6,8 @@ import VocabularyNotebook from './components/VocabularyNotebook';
 import ProgressDashboard from './components/ProgressDashboard';
 import LandingPage from './components/LandingPage';
 import AuthModal from './components/AuthModal';
-import { checkBackendHealth } from './api/client';
-import { logOutFirebase } from './firebase';
-import { Sparkles, ArrowRight, Sun, Moon, ExternalLink } from 'lucide-react';
+import { checkBackendHealth, clearAuthToken } from './api/client';
+import { ArrowRight, Sun, Moon, ExternalLink } from 'lucide-react';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('conversation');
@@ -80,12 +78,8 @@ export default function App() {
     setShowLandingPreview(false);
   };
 
-  const handleLogout = async () => {
-    try {
-      await logOutFirebase();
-    } catch (e) {
-      console.warn('Firebase signout notification:', e);
-    }
+  const handleLogout = () => {
+    clearAuthToken();
     setCurrentUser(null);
     try {
       localStorage.removeItem('talkmate_user');

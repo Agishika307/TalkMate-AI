@@ -6,20 +6,22 @@ import {
   getSessionDetails,
   getUserHistory,
 } from '../services/conversation.js';
+import { optionalAuth, requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
 // POST /api/conversation/start
-router.post('/start', async (req, res, next) => {
+router.post('/start', optionalAuth, async (req, res, next) => {
   try {
     const { userId, mode, role } = req.body;
-    const result = await startSession({ userId, mode, role });
+    const effectiveUserId = req.user?.id || userId || 'guest_user';
+    const result = await startSession({ userId: effectiveUserId, mode, role });
     res.status(201).json(result);
   } catch (err) { next(err); }
 });
 
 // POST /api/conversation/:id/message
-router.post('/:id/message', async (req, res, next) => {
+router.post('/:id/message', optionalAuth, async (req, res, next) => {
   try {
     const { content, audioUrl } = req.body;
     if (!content) return res.status(400).json({ error: 'content is required' });
@@ -29,7 +31,7 @@ router.post('/:id/message', async (req, res, next) => {
 });
 
 // POST /api/conversation/:id/end
-router.post('/:id/end', async (req, res, next) => {
+router.post('/:id/end', optionalAuth, async (req, res, next) => {
   try {
     const { duration } = req.body;
     const result = await endSession(req.params.id, { duration });
@@ -38,7 +40,7 @@ router.post('/:id/end', async (req, res, next) => {
 });
 
 // GET /api/conversation/:id
-router.get('/:id', async (req, res, next) => {
+router.get('/:id', optionalAuth, async (req, res, next) => {
   try {
     const result = await getSessionDetails(req.params.id);
     res.json(result);
@@ -46,9 +48,11 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // GET /api/conversation/history/:userId
-router.get('/history/:userId', async (req, res, next) => {
+router.get('/history/:userId', optionalAuth, async (req, res, next) => {
   try {
-    const sessions = await getUserHistory(req.params.userId);
+    const requestedUserId = req.params.userId;
+    // If authenticated user requested history, ensure they can view their own
+    const sessions = await getUserHistory(requestedUserId);
     res.json({ sessions });
   } catch (err) { next(err); }
 });

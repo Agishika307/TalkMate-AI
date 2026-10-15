@@ -2,15 +2,17 @@
 
 import { evaluateSpeechInput } from './linguisticEngine';
 
-export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+export const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/, '');
 export const WS_BASE_URL = API_BASE_URL.replace(/^http/, 'ws');
 
 async function request(endpoint, options = {}) {
   const url = `${API_BASE_URL}${endpoint}`;
+  const token = typeof window !== 'undefined' ? localStorage.getItem('talkmate_token') : null;
   try {
     const response = await fetch(url, {
       headers: {
         'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.headers || {}),
       },
       ...options,
@@ -44,27 +46,43 @@ export async function checkBackendHealth() {
 }
 
 // ─── Auth ─────────────────────────────────────────────────────────────────────
-export async function signupUser(name, email, _password) {
+export function saveAuthToken(token) {
+  if (typeof window !== 'undefined' && token) {
+    localStorage.setItem('talkmate_token', token);
+  }
+}
+
+export function clearAuthToken() {
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem('talkmate_token');
+  }
+}
+
+export async function signupUser(name, email, password) {
   try {
-    return await request('/api/auth/register', {
+    const data = await request('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ name, email }),
+      body: JSON.stringify({ name, email, password }),
     });
+    if (data?.token) saveAuthToken(data.token);
+    return data;
   } catch (err) {
     if (err.status) throw err;
-    // Offline fallback
+    // Offline fallback for demo if server unreachable
     return {
       user: { id: `u_${Date.now()}`, name, email, level: 'beginner', xp: 0, streak: 0, coins: 0 },
     };
   }
 }
 
-export async function loginUser(email, _password) {
+export async function loginUser(email, password) {
   try {
-    return await request('/api/auth/login', {
+    const data = await request('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email }),
+      body: JSON.stringify({ email, password }),
     });
+    if (data?.token) saveAuthToken(data.token);
+    return data;
   } catch (err) {
     if (err.status) throw err;
     return {
@@ -78,13 +96,23 @@ export async function loginWithGoogle(idToken, code) {
     throw new Error('Google authentication credential is required');
   }
 
-  return await request('/api/auth/google', {
+  const data = await request('/api/auth/google', {
     method: 'POST',
     body: JSON.stringify({
       idToken: idToken || undefined,
       code: code || undefined,
     }),
   });
+  if (data?.token) saveAuthToken(data.token);
+  return data;
+}
+
+export async function fetchCurrentUser() {
+  try {
+    return await request('/api/auth/me');
+  } catch {
+    return null;
+  }
 }
 
 // ─── Conversation ─────────────────────────────────────────────────────────────
