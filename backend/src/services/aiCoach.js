@@ -225,18 +225,55 @@ function fallbackResponse(userMessage) {
     );
   }
 
-  // Sentences with errors
+  // Sentences with errors & grammar inspection
   let corrected = raw;
   if (/^[a-z]/.test(corrected)) corrected = corrected.charAt(0).toUpperCase() + corrected.slice(1);
   if (!/[.!?]$/.test(corrected)) corrected += '.';
 
+  const grammarRules = [
+    { regex: /\bhe are\b/gi, replace: (m) => m[0] === 'H' ? 'He is' : 'he is', note: "Subject-verb agreement: 'he' is singular, so use 'is' instead of 'are'" },
+    { regex: /\bshe are\b/gi, replace: (m) => m[0] === 'S' ? 'She is' : 'she is', note: "Subject-verb agreement: 'she' is singular, so use 'is' instead of 'are'" },
+    { regex: /\bi are\b/gi, replace: 'I am', note: "Always say 'I am', not 'I are'" },
+    { regex: /\bi is\b/gi, replace: 'I am', note: "Always say 'I am', not 'I is'" },
+    { regex: /\bthey is\b/gi, replace: (m) => m[0] === 'T' ? 'They are' : 'they are', note: "Plural subject-verb agreement: use 'they are', not 'they is'" },
+    { regex: /\byou is\b/gi, replace: (m) => m[0] === 'Y' ? 'You are' : 'you are', note: "Always say 'you are', not 'you is'" },
+    { regex: /\bhe don'?t\b/gi, replace: (m) => m[0] === 'H' ? "He doesn't" : "he doesn't", note: "Use 'doesn't' with third-person singular 'he'" },
+    { regex: /\bshe don'?t\b/gi, replace: (m) => m[0] === 'S' ? "She doesn't" : "she doesn't", note: "Use 'doesn't' with third-person singular 'she'" },
+    { regex: /\bi goes\b/gi, replace: 'I go', note: "Use 'I go', not 'I goes'" },
+    { regex: /\bhe go\b/gi, replace: 'he goes', note: "Use 'he goes', not 'he go'" },
+    { regex: /\bgoed\b/gi, replace: 'went', note: "Past tense of 'go' is 'went'" },
+    { regex: /\bram\b/gi, replace: 'Ram', note: "Capitalize proper names like 'Ram'" },
+    { regex: /\b\bi\b/g, replace: 'I', note: "The pronoun 'I' must always be capitalized" }
+  ];
+
+  let errorNotes = [];
+  let isMajor = false;
+
+  for (const r of grammarRules) {
+    if (r.regex.test(corrected)) {
+      corrected = corrected.replace(r.regex, r.replace);
+      errorNotes.push(r.note);
+      isMajor = true;
+    }
+  }
+
+  const scoreGrammar = isMajor ? '3.5/10' : '7.0/10';
+  const scoreFluency = isMajor ? '4.5/10' : '7.5/10';
+  const whyMsg = errorNotes.length > 0
+    ? errorNotes.join('. ') + '.'
+    : 'Ensure your sentences start with a capital letter and end with appropriate punctuation for clarity.';
+
+  const introMsg = isMajor
+    ? `Careful with grammar here! The correct way to say that is: "${corrected}".`
+    : `I understand your point! Here is a great way to polish your expression: "${corrected}". What do you think?`;
+
   return (
-    `I understand your point! Here is a great way to polish your expression: "${corrected}". What do you think?\n\n` +
+    `${introMsg}\n\n` +
     `📌 **Feedback:**\n` +
     `- **You said:** "${raw}"\n` +
     `- **Better version:** "${corrected}"\n` +
-    `- **Why:** 'Ensure your sentences start with a capital letter and end with appropriate punctuation for clarity.'\n` +
-    `- **Score:** Grammar: 7.0/10 | Fluency: 7.5/10 | Vocabulary: 7.2/10`
+    `- **Why:** '${whyMsg}'\n` +
+    `- **Score:** Grammar: ${scoreGrammar} | Fluency: ${scoreFluency} | Vocabulary: 7.0/10`
   );
 }
 

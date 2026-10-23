@@ -198,39 +198,93 @@ export function evaluateSpeechInput(message) {
     deduction += 0.5;
   }
 
-  // Common grammar patterns
+  // Common grammar patterns & Subject-Verb Agreement rules
   const rules = [
-    { regex: /\bi am agree\b/gi, replace: 'I agree', note: 'Say "I agree", not "I am agree"' },
-    { regex: /\bi go yesterday\b/gi, replace: 'I went yesterday', note: 'Use past tense "went" with "yesterday"' },
-    { regex: /\bhe go\b/gi, replace: 'he goes', note: 'Subject-verb agreement: use "he goes"' },
-    { regex: /\bshe go\b/gi, replace: 'she goes', note: 'Subject-verb agreement: use "she goes"' },
-    { regex: /\bhow are you\b/gi, replace: 'How are you?', note: 'Capitalize greetings and end with a question mark' },
-    { regex: /\bmore better\b/gi, replace: 'better', note: '"Better" is already comparative' }
+    // Subject-verb agreement (is / are / am)
+    { regex: /\bhe are\b/gi, replace: (m) => m[0] === 'H' ? 'He is' : 'he is', note: "Subject-verb agreement: 'he' is singular, so use 'is' instead of 'are'", isMajor: true },
+    { regex: /\bshe are\b/gi, replace: (m) => m[0] === 'S' ? 'She is' : 'she is', note: "Subject-verb agreement: 'she' is singular, so use 'is' instead of 'are'", isMajor: true },
+    { regex: /\bit are\b/gi, replace: (m) => m[0] === 'I' ? 'It is' : 'it is', note: "Subject-verb agreement: 'it' takes 'is', not 'are'", isMajor: true },
+    { regex: /\bthis are\b/gi, replace: (m) => m[0] === 'T' ? 'This is' : 'this is', note: "Use 'this is' for singular items", isMajor: true },
+    { regex: /\bthat are\b/gi, replace: (m) => m[0] === 'T' ? 'That is' : 'that is', note: "Use 'that is' for singular items", isMajor: true },
+    { regex: /\bi are\b/gi, replace: 'I am', note: "Always use 'I am', never 'I are'", isMajor: true },
+    { regex: /\bi is\b/gi, replace: 'I am', note: "Always use 'I am', never 'I is'", isMajor: true },
+    { regex: /\bthey is\b/gi, replace: (m) => m[0] === 'T' ? 'They are' : 'they are', note: "Plural subject-verb agreement: use 'they are', not 'they is'", isMajor: true },
+    { regex: /\bwe is\b/gi, replace: (m) => m[0] === 'W' ? 'We are' : 'we are', note: "Plural subject-verb agreement: use 'we are', not 'we is'", isMajor: true },
+    { regex: /\byou is\b/gi, replace: (m) => m[0] === 'Y' ? 'You are' : 'you are', note: "Always use 'you are', never 'you is'", isMajor: true },
+
+    // Subject-verb agreement (does / do / don't / doesn't)
+    { regex: /\bhe don'?t\b/gi, replace: (m) => m[0] === 'H' ? "He doesn't" : "he doesn't", note: "Use 'doesn't' with third-person singular 'he'", isMajor: true },
+    { regex: /\bshe don'?t\b/gi, replace: (m) => m[0] === 'S' ? "She doesn't" : "she doesn't", note: "Use 'doesn't' with third-person singular 'she'", isMajor: true },
+    { regex: /\bit don'?t\b/gi, replace: (m) => m[0] === 'I' ? "It doesn't" : "it doesn't", note: "Use 'it doesn't', not 'it don't'", isMajor: true },
+    { regex: /\bhe do\b/gi, replace: (m) => m[0] === 'H' ? 'He does' : 'he does', note: "Use 'he does' instead of 'he do'", isMajor: true },
+    { regex: /\bshe do\b/gi, replace: (m) => m[0] === 'S' ? 'She does' : 'she does', note: "Use 'she does' instead of 'she do'", isMajor: true },
+
+    // Has / Have agreement
+    { regex: /\bhe have\b/gi, replace: (m) => m[0] === 'H' ? 'He has' : 'he has', note: "Subject-verb agreement: 'he' takes 'has', not 'have'", isMajor: true },
+    { regex: /\bshe have\b/gi, replace: (m) => m[0] === 'S' ? 'She has' : 'she has', note: "Subject-verb agreement: 'she' takes 'has', not 'have'", isMajor: true },
+    { regex: /\bit have\b/gi, replace: (m) => m[0] === 'I' ? 'It has' : 'it has', note: "Use 'it has', not 'it have'", isMajor: true },
+
+    // Common verb errors
+    { regex: /\bi goes\b/gi, replace: 'I go', note: "Use base verb 'I go', not 'I goes'", isMajor: true },
+    { regex: /\byou goes\b/gi, replace: 'you go', note: "Use 'you go', not 'you goes'", isMajor: true },
+    { regex: /\bthey goes\b/gi, replace: 'they go', note: "Use 'they go', not 'they goes'", isMajor: true },
+    { regex: /\bwe goes\b/gi, replace: 'we go', note: "Use 'we go', not 'we goes'", isMajor: true },
+    { regex: /\bhe go\b/gi, replace: 'he goes', note: "Subject-verb agreement: use 'he goes'", isMajor: true },
+    { regex: /\bshe go\b/gi, replace: 'she goes', note: "Subject-verb agreement: use 'she goes'", isMajor: true },
+
+    // Common colloquial errors
+    { regex: /\bi am agree\b/gi, replace: 'I agree', note: "Say 'I agree', not 'I am agree'", isMajor: true },
+    { regex: /\bi go yesterday\b/gi, replace: 'I went yesterday', note: "Use past tense 'went' when referring to 'yesterday'", isMajor: true },
+    { regex: /\byesterday i go\b/gi, replace: 'yesterday I went', note: "Use past tense 'went' with 'yesterday'", isMajor: true },
+    { regex: /\bmore better\b/gi, replace: 'better', note: "'Better' is already comparative, don't say 'more better'", isMajor: false },
+    { regex: /\bgoed\b/gi, replace: 'went', note: "The past tense of 'go' is 'went', not 'goed'", isMajor: true },
+    { regex: /\bcomed\b/gi, replace: 'came', note: "The past tense of 'come' is 'came', not 'comed'", isMajor: true },
+    { regex: /\beated\b/gi, replace: 'ate', note: "The past tense of 'eat' is 'ate', not 'eated'", isMajor: true },
+    { regex: /\bplayeded\b/gi, replace: 'played', note: "Double past tense: use 'played'", isMajor: true },
+    { regex: /\bbuyinged\b/gi, replace: 'bought', note: "The past tense of 'buy' is 'bought'", isMajor: true },
+
+    // Proper Noun Capitalization
+    { regex: /\bram\b/gi, replace: 'Ram', note: "Capitalize proper names like 'Ram'", isMajor: false },
+    { regex: /\bshyam\b/gi, replace: 'Shyam', note: "Capitalize proper names like 'Shyam'", isMajor: false },
+    { regex: /\bjohn\b/gi, replace: 'John', note: "Capitalize proper names like 'John'", isMajor: false },
+    { regex: /\bindia\b/gi, replace: 'India', note: "Capitalize country names like 'India'", isMajor: false },
+    { regex: /\b\bi\b/g, replace: 'I', note: "The pronoun 'I' must always be capitalized", isMajor: false }
   ];
+
+  let hasMajorError = false;
 
   for (const rule of rules) {
     if (rule.regex.test(corrected)) {
       corrected = corrected.replace(rule.regex, rule.replace);
       issues.push(rule.note);
-      deduction += 1.5;
+      deduction += rule.isMajor ? 3.5 : 1.0;
+      if (rule.isMajor) hasMajorError = true;
     }
   }
 
   if (issues.length > 0) {
-    const g = Math.max(4.5, Math.round((8.5 - deduction) * 10) / 10);
-    const f = Math.max(5.0, Math.round((8.2 - deduction * 0.7) * 10) / 10);
-    const v = Math.max(5.5, Math.round((8.0 - deduction * 0.5) * 10) / 10);
+    const g = hasMajorError
+      ? Math.max(3.0, Math.min(4.5, Math.round((7.0 - deduction) * 10) / 10))
+      : Math.max(5.5, Math.round((8.5 - deduction) * 10) / 10);
+    const f = hasMajorError
+      ? Math.max(4.0, Math.min(5.5, Math.round((7.5 - deduction * 0.6) * 10) / 10))
+      : Math.max(6.0, Math.round((8.2 - deduction * 0.7) * 10) / 10);
+    const v = Math.max(5.0, Math.round((8.0 - deduction * 0.4) * 10) / 10);
     const overall = Math.round(((g + f + v) / 3) * 10) / 10;
 
+    const conversationalMsg = hasMajorError
+      ? `Careful with grammar here! The correct way to say that is: "${corrected}". Let's practice saying that together!`
+      : `Nice effort! Here is a more polished way to say that: "${corrected}"`;
+
     return {
-      content: `Nice effort! Here is a more polished way to express that: "${corrected}". What do you think?`,
-      conversational: `Nice effort! Here is a more polished way to say that: "${corrected}"`,
+      content: conversationalMsg,
+      conversational: conversationalMsg,
       feedback: {
         original: raw,
         corrected,
         explanation: issues.join('. ') + '.'
       },
-      scores: { grammar: g, fluency: f, vocabulary: v, confidence: 7.0, overall }
+      scores: { grammar: g, fluency: f, vocabulary: v, confidence: 6.0, overall }
     };
   }
 
