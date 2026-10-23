@@ -57,6 +57,40 @@ async function callGemini(prompt) {
   }
 }
 
+// Hugging Face Custom Trained Model (Ishika307/talkmate-ai-llama3-model)
+async function callCustomModel(prompt) {
+  const apiKey = process.env.HUGGINGFACE_API_KEY;
+  const modelId = process.env.CUSTOM_MODEL_ID;
+  if (!apiKey || !modelId) return null;
+
+  try {
+    const res = await fetch(`https://router.huggingface.co/hf-inference/models/${modelId}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        inputs: prompt,
+        parameters: { max_new_tokens: 250, temperature: 0.7 },
+      }),
+      signal: AbortSignal.timeout(25000),
+    });
+    if (!res.ok) {
+      console.warn('[CustomModel] API status:', res.status);
+      return null;
+    }
+    const data = await res.json();
+    if (Array.isArray(data) && data[0]?.generated_text) {
+      return data[0].generated_text.replace(prompt, '').trim();
+    }
+    return null;
+  } catch (err) {
+    console.warn('[CustomModel] Request failed:', err.message);
+    return null;
+  }
+}
+
 // Groq Llama 3 (fallback)
 async function callGroq(prompt) {
   const apiKey = process.env.GROQ_API_KEY;
@@ -210,7 +244,8 @@ function fallbackResponse(userMessage) {
 export async function chat(userMessage, history = [], mode = 'general', role = null, level = 'intermediate') {
   const prompt = buildPrompt(userMessage, history, mode, role, level);
 
-  let raw = await callGemini(prompt);
+  let raw = await callCustomModel(prompt);
+  if (!raw) raw = await callGemini(prompt);
   if (!raw) raw = await callGroq(prompt);
   if (!raw) raw = fallbackResponse(userMessage);
 
