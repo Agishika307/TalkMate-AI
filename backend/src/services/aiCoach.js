@@ -227,45 +227,152 @@ function fallbackResponse(userMessage) {
 
   // Sentences with errors & grammar inspection
   let corrected = raw;
-  if (/^[a-z]/.test(corrected)) corrected = corrected.charAt(0).toUpperCase() + corrected.slice(1);
-  if (!/[.!?]$/.test(corrected)) corrected += '.';
+  const issues = [];
+  let deduction = 0;
+  let hasMajorError = false;
 
-  const grammarRules = [
-    { regex: /\bhe are\b/gi, replace: (m) => m[0] === 'H' ? 'He is' : 'he is', note: "Subject-verb agreement: 'he' is singular, so use 'is' instead of 'are'" },
-    { regex: /\bshe are\b/gi, replace: (m) => m[0] === 'S' ? 'She is' : 'she is', note: "Subject-verb agreement: 'she' is singular, so use 'is' instead of 'are'" },
-    { regex: /\bi are\b/gi, replace: 'I am', note: "Always say 'I am', not 'I are'" },
-    { regex: /\bi is\b/gi, replace: 'I am', note: "Always say 'I am', not 'I is'" },
-    { regex: /\bthey is\b/gi, replace: (m) => m[0] === 'T' ? 'They are' : 'they are', note: "Plural subject-verb agreement: use 'they are', not 'they is'" },
-    { regex: /\byou is\b/gi, replace: (m) => m[0] === 'Y' ? 'You are' : 'you are', note: "Always say 'you are', not 'you is'" },
-    { regex: /\bhe don'?t\b/gi, replace: (m) => m[0] === 'H' ? "He doesn't" : "he doesn't", note: "Use 'doesn't' with third-person singular 'he'" },
-    { regex: /\bshe don'?t\b/gi, replace: (m) => m[0] === 'S' ? "She doesn't" : "she doesn't", note: "Use 'doesn't' with third-person singular 'she'" },
-    { regex: /\bi goes\b/gi, replace: 'I go', note: "Use 'I go', not 'I goes'" },
-    { regex: /\bhe go\b/gi, replace: 'he goes', note: "Use 'he goes', not 'he go'" },
-    { regex: /\bgoed\b/gi, replace: 'went', note: "Past tense of 'go' is 'went'" },
-    { regex: /\bram\b/gi, replace: 'Ram', note: "Capitalize proper names like 'Ram'" },
-    { regex: /\b\bi\b/g, replace: 'I', note: "The pronoun 'I' must always be capitalized" }
+  const PLURAL_SUBJECTS = new Set([
+    'you', 'we', 'they', 'these', 'those', 'people', 'children',
+    'men', 'women', 'police', 'both', 'many', 'several', 'few', 'all'
+  ]);
+
+  const PROPER_NAMES = [
+    'ram', 'shyam', 'sita', 'gita', 'john', 'alex', 'mary', 'peter',
+    'david', 'rahul', 'priya', 'amit', 'ishika', 'neha', 'rohit',
+    'anita', 'rohan', 'karan', 'ali', 'sarah', 'emma', 'lisa', 'tom'
   ];
 
-  let errorNotes = [];
-  let isMajor = false;
-
-  for (const r of grammarRules) {
-    if (r.regex.test(corrected)) {
-      corrected = corrected.replace(r.regex, r.replace);
-      errorNotes.push(r.note);
-      isMajor = true;
+  // Capitalize proper names
+  for (const name of PROPER_NAMES) {
+    const re = new RegExp(`\\b${name}\\b`, 'gi');
+    if (re.test(corrected)) {
+      const proper = name.charAt(0).toUpperCase() + name.slice(1);
+      corrected = corrected.replace(re, proper);
+      issues.push(`Capitalize proper names like '${proper}'`);
+      deduction += 0.5;
     }
   }
 
-  const scoreGrammar = isMajor ? '3.5/10' : '7.0/10';
-  const scoreFluency = isMajor ? '4.5/10' : '7.5/10';
-  const whyMsg = errorNotes.length > 0
-    ? errorNotes.join('. ') + '.'
-    : 'Ensure your sentences start with a capital letter and end with appropriate punctuation for clarity.';
+  // Capitalize pronoun 'I'
+  if (/\bi\b/.test(corrected)) {
+    corrected = corrected.replace(/\bi\b/g, 'I');
+    issues.push("The pronoun 'I' must always be capitalized");
+    deduction += 0.5;
+  }
 
-  const introMsg = isMajor
+  // Singular subjects taking 'are' -> 'is' (e.g. Ram are, he are, she are)
+  const areMatch = corrected.match(/\b([A-Za-z]+)\s+are\b/i);
+  if (areMatch) {
+    const subj = areMatch[1];
+    const sLower = subj.toLowerCase();
+    const isPluralWord = PLURAL_SUBJECTS.has(sLower) || (sLower.endsWith('s') && !sLower.endsWith('ss'));
+    if (!isPluralWord) {
+      corrected = corrected.replace(new RegExp(`\\b${subj}\\s+are\\b`, 'gi'), `${subj} is`);
+      issues.push(`Subject-verb agreement: '${subj}' is singular, so use 'is' instead of 'are'`);
+      deduction += 3.0;
+      hasMajorError = true;
+    }
+  }
+
+  // 'I are' / 'I is' -> 'I am'
+  if (/\bI\s+(are|is)\b/i.test(corrected)) {
+    corrected = corrected.replace(/\bI\s+(are|is)\b/gi, 'I am');
+    issues.push("Always use 'I am', never 'I are' or 'I is'");
+    deduction += 3.0;
+    hasMajorError = true;
+  }
+
+  // Plural subjects with 'is' -> 'are'
+  corrected = corrected.replace(/\b(they|we|you|these|those)\s+is\b/gi, (m, subj) => {
+    issues.push(`Plural subject-verb agreement: '${subj}' takes 'are', not 'is'`);
+    deduction += 3.0;
+    hasMajorError = true;
+    return `${subj} are`;
+  });
+
+  // Singular subjects taking 'have' -> 'has'
+  const haveMatch = corrected.match(/\b([A-Za-z]+)\s+have\b/i);
+  if (haveMatch) {
+    const subj = haveMatch[1];
+    const sLower = subj.toLowerCase();
+    const isAllowedHave = ['i', 'you', 'we', 'they'].includes(sLower) || PLURAL_SUBJECTS.has(sLower) || (sLower.endsWith('s') && !sLower.endsWith('ss'));
+    if (!isAllowedHave) {
+      corrected = corrected.replace(new RegExp(`\\b${subj}\\s+have\\b`, 'gi'), `${subj} has`);
+      issues.push(`Subject-verb agreement: '${subj}' is singular and takes 'has', not 'have'`);
+      deduction += 3.0;
+      hasMajorError = true;
+    }
+  }
+
+  // Singular subjects with don't -> doesn't
+  const dontMatch = corrected.match(/\b([A-Za-z]+)\s+don'?t\b/i);
+  if (dontMatch) {
+    const subj = dontMatch[1];
+    const sLower = subj.toLowerCase();
+    const isAllowedDont = ['i', 'you', 'we', 'they'].includes(sLower) || PLURAL_SUBJECTS.has(sLower) || (sLower.endsWith('s') && !sLower.endsWith('ss'));
+    if (!isAllowedDont) {
+      corrected = corrected.replace(new RegExp(`\\b${subj}\\s+don'?t\\b`, 'gi'), `${subj} doesn't`);
+      issues.push(`Use 'doesn\\'t' with third-person singular '${subj}', not 'don\\'t'`);
+      deduction += 3.0;
+      hasMajorError = true;
+    }
+  }
+
+  // Typo / fragment predicate: [is/are/was] ad -> sad
+  if (/\b(is|am|was|are)\s+ad\b/i.test(corrected)) {
+    corrected = corrected.replace(/\b(is|am|was|are)\s+ad\b/gi, '$1 sad');
+    issues.push(`'ad' is not an adjective. Did you mean 'sad', 'mad', or 'bad'?`);
+    deduction += 2.5;
+    hasMajorError = true;
+  }
+
+  // Past tense / phrasing rules
+  const phraseRules = [
+    { regex: /\bdidn'?t\s+went\b/gi, replace: "didn't go", note: "After 'didn\\'t', use base verb 'go'", isMajor: true },
+    { regex: /\bgoed\b/gi, replace: 'went', note: "Past tense of 'go' is 'went'", isMajor: true },
+    { regex: /\bcomed\b/gi, replace: 'came', note: "Past tense of 'come' is 'came'", isMajor: true },
+    { regex: /\beated\b/gi, replace: 'ate', note: "Past tense of 'eat' is 'ate'", isMajor: true },
+    { regex: /\bi am agree\b/gi, replace: 'I agree', note: "Say 'I agree', not 'I am agree'", isMajor: true },
+    { regex: /\bmore better\b/gi, replace: 'better', note: "'Better' is already comparative", isMajor: false },
+  ];
+
+  for (const pr of phraseRules) {
+    if (pr.regex.test(corrected)) {
+      corrected = corrected.replace(pr.regex, pr.replace);
+      issues.push(pr.note);
+      deduction += pr.isMajor ? 3.0 : 1.0;
+      if (pr.isMajor) hasMajorError = true;
+    }
+  }
+
+  // First letter capitalize
+  if (/^[a-z]/.test(corrected)) {
+    corrected = corrected.charAt(0).toUpperCase() + corrected.slice(1);
+    issues.push('Capitalize the first letter of your sentence');
+    deduction += 0.5;
+  }
+
+  // End punctuation
+  if (!/[.!?]$/.test(corrected)) {
+    const isQuestion = /^(who|what|where|when|why|how|is|are|do|does|did|can|could|would|will)\b/i.test(corrected);
+    corrected = corrected + (isQuestion ? '?' : '.');
+    issues.push(isQuestion ? 'End questions with a question mark (?)' : 'End sentences with a period (.)');
+    deduction += 0.5;
+  }
+
+  const g = hasMajorError
+    ? Math.max(3.0, Math.min(4.5, Math.round((6.8 - deduction) * 10) / 10))
+    : Math.max(5.5, Math.round((8.8 - deduction) * 10) / 10);
+  const f = hasMajorError
+    ? Math.max(3.5, Math.min(5.0, Math.round((7.0 - deduction * 0.5) * 10) / 10))
+    : Math.max(6.0, Math.round((8.5 - deduction * 0.6) * 10) / 10);
+  const v = hasMajorError ? 4.0 : Math.max(5.5, Math.round((8.2 - deduction * 0.4) * 10) / 10);
+
+  const introMsg = hasMajorError
     ? `Careful with grammar here! The correct way to say that is: "${corrected}".`
-    : `I understand your point! Here is a great way to polish your expression: "${corrected}". What do you think?`;
+    : `Nice effort! Here is a more polished way to say that: "${corrected}"`;
+
+  const whyMsg = issues.length > 0 ? issues.join('. ') + '.' : 'Ensure proper punctuation and capitalization.';
 
   return (
     `${introMsg}\n\n` +
@@ -273,7 +380,7 @@ function fallbackResponse(userMessage) {
     `- **You said:** "${raw}"\n` +
     `- **Better version:** "${corrected}"\n` +
     `- **Why:** '${whyMsg}'\n` +
-    `- **Score:** Grammar: ${scoreGrammar} | Fluency: ${scoreFluency} | Vocabulary: 7.0/10`
+    `- **Score:** Grammar: ${g}/10 | Fluency: ${f}/10 | Vocabulary: ${v}/10`
   );
 }
 

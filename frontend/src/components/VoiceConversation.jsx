@@ -2,9 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Mic, MicOff, Send, Volume2, VolumeX, Sparkles, RefreshCw, Bot, User } from 'lucide-react';
 import VoiceOrb from './VoiceOrb';
 import FeedbackCard from './FeedbackCard';
-import { sendChatMessage } from '../api/client';
+import { sendChatMessage, startConversationSession, endConversationSession } from '../api/client';
 
-export default function VoiceConversation() {
+export default function VoiceConversation({ currentUser }) {
   const [messages, setMessages] = useState([
     {
       id: 'init-1',
@@ -18,9 +18,48 @@ export default function VoiceConversation() {
   const [inputMessage, setInputMessage] = useState('');
   const [status, setStatus] = useState('idle'); // 'idle' | 'listening' | 'thinking' | 'speaking'
   const [mode, setMode] = useState('general');
+  const [sessionId, setSessionId] = useState(null);
   const [isAudioEnabled, setIsAudioEnabled] = useState(true);
   const recognitionRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const sessionStartTimeRef = useRef(Date.now());
+  const activeSessionRef = useRef(null);
+
+  // Initialize and persist backend session when mode or user changes
+  useEffect(() => {
+    let isMounted = true;
+    sessionStartTimeRef.current = Date.now();
+
+    startConversationSession(currentUser?.id, mode).then((data) => {
+      if (!isMounted) return;
+      if (data?.session?.id) {
+        setSessionId(data.session.id);
+        activeSessionRef.current = data.session.id;
+      }
+      if (data?.greeting) {
+        setMessages([
+          {
+            id: `init-${Date.now()}`,
+            role: 'ai',
+            content: data.greeting,
+            feedback: null,
+            scores: null
+          }
+        ]);
+      }
+    }).catch((err) => {
+      console.warn('Backend session start fallback:', err);
+    });
+
+    return () => {
+      isMounted = false;
+      const currentSid = activeSessionRef.current;
+      if (currentSid) {
+        const durationSec = Math.max(1, Math.round((Date.now() - sessionStartTimeRef.current) / 1000));
+        endConversationSession(currentSid, durationSec).catch(() => {});
+      }
+    };
+  }, [mode, currentUser?.id]);
 
   // Initialize Web Speech API
   useEffect(() => {
@@ -120,18 +159,18 @@ export default function VoiceConversation() {
     }));
 
     try {
-      const result = await sendChatMessage(text, historyPayload, mode);
+      const result = await sendChatMessage(text, historyPayload, mode, null, 'intermediate', sessionId);
 
       const aiReply = {
-        id: `ai-${Date.now()}`,
+        id: result.id || `ai-${Date.now()}`,
         role: 'ai',
-        content: result.conversational || result.response,
+        content: result.conversational || result.response || result.content,
         feedback: result.feedback,
         scores: result.scores
       };
 
       setMessages(prev => [...prev, aiReply]);
-      speakText(result.conversational || result.response);
+      speakText(result.conversational || result.response || result.content);
     } catch (error) {
       setStatus('idle');
       console.error(error);

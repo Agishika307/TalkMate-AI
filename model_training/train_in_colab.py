@@ -8,6 +8,7 @@
 # !pip install "unsloth[colab-new] @ git+https://github.com/unslothai/unsloth.git"
 # !pip install --no-deps "xformers<0.0.29" "trl<0.9.0" peft accelerate bitsandbytes
 
+import os
 import torch
 from unsloth import FastLanguageModel
 from datasets import load_dataset
@@ -108,15 +109,18 @@ print("Training completed successfully!")
 # ------------------------------------------------------------------------------
 # 5. Push Trained Model to Hugging Face
 # ------------------------------------------------------------------------------
-# Replace 'YOUR_HF_USERNAME' and paste your token when prompted
-hf_repo_name = "Ishika307/talkmate-ai-llama-3.2-1b"
-hf_token = os.environ.get("HF_TOKEN", "YOUR_HF_TOKEN")
+# Matches CUSTOM_MODEL_ID in backend/.env
+hf_repo_name = os.environ.get("HF_REPO", "Ishika307/talkmate-ai-llama3-model")
+hf_token = os.environ.get("HF_TOKEN", "YOUR_HF_WRITE_TOKEN")
 
-print(f"Uploading trained LoRA weights to Hugging Face: {hf_repo_name}...")
+print(f"Uploading merged 16-bit model to Hugging Face: {hf_repo_name}...")
 model.push_to_hub_merged(
     hf_repo_name,
     tokenizer,
     save_method = "merged_16bit",
     token = hf_token
 )
-print(f"All done! Model is live at: https://huggingface.co/{hf_repo_name}")
+print(f"All done! Full merged model is live at: https://huggingface.co/{hf_repo_name}")
+
+# (Optional) Export to GGUF format for instant local inference in Ollama:
+# model.push_to_hub_gguf(hf_repo_name, tokenizer, quantization_method = "q4_k_m", token = hf_token)

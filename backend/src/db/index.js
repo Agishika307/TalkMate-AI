@@ -119,6 +119,10 @@ async function createTables(client) {
       xp_earned       INTEGER DEFAULT 0,
       UNIQUE(user_id, date)
     );
+
+    ALTER TABLE daily_progress ADD COLUMN IF NOT EXISTS minutes_practiced INTEGER DEFAULT 0;
+    ALTER TABLE daily_progress ADD COLUMN IF NOT EXISTS messages_sent INTEGER DEFAULT 0;
+    ALTER TABLE daily_progress ADD COLUMN IF NOT EXISTS xp_earned INTEGER DEFAULT 0;
   `);
   console.log('Tables ready');
 }

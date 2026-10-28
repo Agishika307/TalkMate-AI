@@ -132,14 +132,16 @@ export async function startConversationSession(userId, mode = 'general', role = 
   }
 }
 
-export async function sendChatMessage(message, history = [], mode = 'general', role = null, _level = 'intermediate') {
+export async function sendChatMessage(message, history = [], mode = 'general', role = null, _level = 'intermediate', sessionId = null) {
+  const sid = sessionId || _activeSessionId;
   // Use active session if available
-  if (_activeSessionId && !_activeSessionId.startsWith('offline_')) {
+  if (sid && !sid.startsWith('offline_')) {
     try {
-      return await request(`/api/conversation/${_activeSessionId}/message`, {
+      const data = await request(`/api/conversation/${sid}/message`, {
         method: 'POST',
         body: JSON.stringify({ content: message }),
       });
+      if (data) return data;
     } catch { /* fall through to fallback */ }
   }
 

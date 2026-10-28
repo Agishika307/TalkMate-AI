@@ -6,10 +6,11 @@ export async function getOrCreateUser(userId) {
   const { rows } = await db.query('SELECT * FROM users WHERE id = $1', [userId]);
   if (rows.length > 0) return rows[0];
 
+  const fallbackEmail = `${userId.replace(/[^a-zA-Z0-9_-]/g, '')}@talkmate.local`;
   const { rows: newRows } = await db.query(
-    `INSERT INTO users (id, name, level, current_level, xp, coins, streak)
-     VALUES ($1, $2, 'intermediate', 1, 0, 0, 0) RETURNING *`,
-    [userId, `User_${userId.slice(0, 6)}`]
+    `INSERT INTO users (id, name, email, level, current_level, xp, coins, streak)
+     VALUES ($1, $2, $3, 'intermediate', 1, 0, 0, 0) RETURNING *`,
+    [userId, `User_${userId.slice(0, 6)}`, fallbackEmail]
   );
   return newRows[0];
 }
