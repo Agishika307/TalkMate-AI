@@ -14,11 +14,13 @@ export default function VocabularyNotebook({ currentUser }) {
 
   const handleAnalyze = async (e) => {
     e?.preventDefault();
-    if (!searchTerm.trim()) return;
+    const query = searchTerm.trim();
+    if (!query) return;
 
+    setAnalyzedWord(null); // Clear previous search results immediately
     setIsSearching(true);
     try {
-      const data = await analyzeVocabularyWord(searchTerm.trim());
+      const data = await analyzeVocabularyWord(query);
       setAnalyzedWord(data);
     } finally {
       setIsSearching(false);
@@ -101,9 +103,23 @@ export default function VocabularyNotebook({ currentUser }) {
           style={{ padding: '8px 18px', borderRadius: '10px' }}
         >
           <Sparkles size={16} />
-          <span>Analyze</span>
+          <span>{isSearching ? 'Analyzing...' : 'Analyze'}</span>
         </button>
       </form>
+
+      {/* Loading state indicator */}
+      {isSearching && (
+        <div className="glass-panel" style={{
+          padding: '24px',
+          textAlign: 'center',
+          maxWidth: '640px',
+          margin: '0 auto 32px',
+          color: 'var(--text-muted)'
+        }}>
+          <Sparkles size={24} className="spin" style={{ animation: 'spin 1.5s linear infinite', color: 'var(--accent-primary)', marginBottom: '8px' }} />
+          <p style={{ margin: 0, fontSize: '0.9rem' }}>Looking up definitions, phonetic pronunciation, and Hindi meanings...</p>
+        </div>
+      )}
 
       {/* Analysis Result Card */}
       {analyzedWord && (
@@ -114,13 +130,29 @@ export default function VocabularyNotebook({ currentUser }) {
           background: 'rgba(17, 24, 39, 0.85)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <h3 style={{ fontSize: '1.6rem', fontWeight: 800, margin: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <h3 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0 }}>
                 {analyzedWord.word}
               </h3>
-              <span style={{ fontSize: '0.86rem', color: 'var(--accent-cyan)', fontStyle: 'italic' }}>
-                {analyzedWord.pronunciation}
-              </span>
+              {analyzedWord.partOfSpeech && (
+                <span style={{
+                  fontSize: '0.74rem',
+                  padding: '2px 8px',
+                  borderRadius: '999px',
+                  background: 'rgba(99, 102, 241, 0.2)',
+                  color: '#a5b4fc',
+                  fontWeight: 600,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.5px'
+                }}>
+                  {analyzedWord.partOfSpeech}
+                </span>
+              )}
+              {analyzedWord.pronunciation && (
+                <span style={{ fontSize: '0.88rem', color: 'var(--accent-cyan)', fontStyle: 'italic' }}>
+                  {analyzedWord.pronunciation}
+                </span>
+              )}
               <button
                 onClick={() => playPronunciation(analyzedWord.word)}
                 style={{
@@ -154,27 +186,63 @@ export default function VocabularyNotebook({ currentUser }) {
           {/* Hindi Meaning Badge */}
           {analyzedWord.hindiTranslation && (
             <div style={{
-              display: 'inline-block',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
               padding: '6px 14px',
               borderRadius: '8px',
               background: 'rgba(245, 158, 11, 0.12)',
               border: '1px solid rgba(245, 158, 11, 0.25)',
               color: '#fbbf24',
-              fontSize: '0.92rem',
-              fontWeight: 600,
+              fontSize: '0.94rem',
+              fontWeight: 700,
               marginBottom: '16px'
             }}>
-              🇮🇳 हिंदी अर्थ: {analyzedWord.hindiTranslation}
+              <span>🇮🇳 हिंदी अर्थ:</span>
+              <span>{analyzedWord.hindiTranslation}</span>
             </div>
           )}
 
-          {/* English Meaning */}
-          <p style={{ fontSize: '0.96rem', color: 'var(--text-main)', marginBottom: '14px', lineHeight: 1.6 }}>
-            {analyzedWord.meaning}
-          </p>
+          {/* Structured Multiple Meanings */}
+          {analyzedWord.meanings && analyzedWord.meanings.length > 1 ? (
+            <div style={{ marginBottom: '16px' }}>
+              <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-subtle)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px' }}>
+                Meanings & Contexts ({analyzedWord.meanings.length}):
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {analyzedWord.meanings.map((m, idx) => (
+                  <div key={idx} style={{
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    background: 'rgba(255, 255, 255, 0.02)',
+                    border: '1px solid rgba(255, 255, 255, 0.05)'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#818cf8', textTransform: 'uppercase', background: 'rgba(99, 102, 241, 0.15)', padding: '1px 6px', borderRadius: '4px' }}>
+                        {m.partOfSpeech || 'Def'}
+                      </span>
+                      <span style={{ fontSize: '0.92rem', color: 'var(--text-main)', lineHeight: 1.5 }}>
+                        {m.definition}
+                      </span>
+                    </div>
+                    {m.example && (
+                      <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', fontStyle: 'italic', paddingLeft: '8px', borderLeft: '2px solid rgba(99, 102, 241, 0.3)' }}>
+                        "{m.example}"
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            /* Single English Meaning */
+            <p style={{ fontSize: '0.98rem', color: 'var(--text-main)', marginBottom: '14px', lineHeight: 1.6 }}>
+              {analyzedWord.meaning}
+            </p>
+          )}
 
-          {/* Example Sentence */}
-          {analyzedWord.exampleSentence && (
+          {/* Example Sentence (if not already listed in meanings) */}
+          {analyzedWord.exampleSentence && (!analyzedWord.meanings || analyzedWord.meanings.length <= 1) && (
             <div style={{
               background: 'rgba(255, 255, 255, 0.03)',
               padding: '12px 16px',
@@ -189,26 +257,48 @@ export default function VocabularyNotebook({ currentUser }) {
             </div>
           )}
 
-          {/* Synonyms */}
-          {analyzedWord.synonyms && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-subtle)', fontWeight: 600 }}>Synonyms:</span>
-              {analyzedWord.synonyms.map((s, i) => (
-                <span
-                  key={i}
-                  style={{
-                    fontSize: '0.78rem',
-                    padding: '3px 10px',
-                    borderRadius: '6px',
-                    background: 'rgba(99, 102, 241, 0.1)',
-                    color: '#818cf8'
-                  }}
-                >
-                  {s}
-                </span>
-              ))}
-            </div>
-          )}
+          {/* Synonyms & Antonyms */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {analyzedWord.synonyms && analyzedWord.synonyms.length > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-subtle)', fontWeight: 600 }}>Synonyms:</span>
+                {analyzedWord.synonyms.map((s, i) => (
+                  <span
+                    key={i}
+                    style={{
+                      fontSize: '0.78rem',
+                      padding: '3px 10px',
+                      borderRadius: '6px',
+                      background: 'rgba(99, 102, 241, 0.1)',
+                      color: '#818cf8'
+                    }}
+                  >
+                    {s}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {analyzedWord.antonyms && analyzedWord.antonyms.length > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-subtle)', fontWeight: 600 }}>Antonyms:</span>
+                {analyzedWord.antonyms.map((a, i) => (
+                  <span
+                    key={i}
+                    style={{
+                      fontSize: '0.78rem',
+                      padding: '3px 10px',
+                      borderRadius: '6px',
+                      background: 'rgba(239, 68, 68, 0.1)',
+                      color: '#f87171'
+                    }}
+                  >
+                    {a}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

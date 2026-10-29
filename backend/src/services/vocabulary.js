@@ -65,13 +65,53 @@ export async function analyzeWord(word) {
     // fall through to default
   }
 
+  const clean = word.toLowerCase().trim();
+  const dict = {
+    sleepy: {
+      meaning: 'Tired and feeling the need for sleep or rest.',
+      pronunciation: '/ˈsliːpi/',
+      hindiTranslation: 'नींद से भरा / सुस्त / निद्रालु',
+      synonyms: ['drowsy', 'tired', 'sluggish', 'somnolent'],
+      antonyms: ['awake', 'alert', 'energetic'],
+      exampleSentence: 'I always feel sleepy after a long day of working on the computer.'
+    },
+    articulate: {
+      meaning: 'Able to express thoughts and ideas clearly and effectively in speech or writing.',
+      pronunciation: '/ɑːrˈtɪkjələt/',
+      hindiTranslation: 'स्पष्ट रूप से व्यक्त करना / सुवक्ता',
+      synonyms: ['eloquent', 'fluent', 'expressive', 'coherent'],
+      antonyms: ['inarticulate', 'unclear', 'hesitant'],
+      exampleSentence: 'An articulate speaker can easily capture and maintain the attention of the audience.'
+    },
+    empathy: {
+      meaning: 'The ability to understand and share the feelings or perspectives of another person.',
+      pronunciation: '/ˈempəθi/',
+      hindiTranslation: 'सहानुभूति / दूसरों की भावनाओं को समझना',
+      synonyms: ['compassion', 'understanding', 'sensitivity'],
+      antonyms: ['apathy', 'callousness', 'indifference'],
+      exampleSentence: 'Good team leaders demonstrate empathy during challenging situations.'
+    },
+    pragmatic: {
+      meaning: 'Dealing with situations realistically based on practical results rather than theories.',
+      pronunciation: '/præɡˈmætɪk/',
+      hindiTranslation: 'व्यावहारिक / यथार्थवादी',
+      synonyms: ['practical', 'realistic', 'sensible'],
+      antonyms: ['impractical', 'idealistic'],
+      exampleSentence: 'We adopted a pragmatic approach to meet our engineering deadline.'
+    }
+  };
+
+  const item = dict[clean] || {
+    meaning: `Definition and conversational usage of the word "${word}".`,
+    pronunciation: `/${clean}/`,
+    hindiTranslation: `${word} (अंग्रेजी शब्द)`,
+    synonyms: ['related', 'contextual'],
+    antonyms: [],
+    exampleSentence: `Practice pronouncing and using "${word}" in your daily conversations.`
+  };
+
   return {
     word,
-    meaning: `The word "${word}" used in English communication.`,
-    pronunciation: `/${word.toLowerCase()}/`,
-    hindiTranslation: 'अर्थ उपलब्ध नहीं',
-    synonyms: ['similar', 'related', 'comparable'],
-    antonyms: ['opposite'],
-    exampleSentence: `She used the word "${word}" confidently in conversation.`,
+    ...item
   };
 }

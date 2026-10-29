@@ -1,6 +1,7 @@
 // TalkMate AI — Unified API Client (Node.js + Express backend)
 
 import { evaluateSpeechInput } from './linguisticEngine';
+import { lookupVocabularyWord } from './vocabularyEngine';
 
 export const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/, '');
 export const WS_BASE_URL = API_BASE_URL.replace(/^http/, 'ws');
@@ -206,18 +207,14 @@ export async function getInterviewReport(userId) {
 // ─── Vocabulary ───────────────────────────────────────────────────────────────
 export async function analyzeVocabularyWord(word) {
   try {
-    return await request(`/api/vocabulary/analyze/${encodeURIComponent(word)}`);
+    const data = await request(`/api/vocabulary/analyze/${encodeURIComponent(word)}`);
+    if (data && data.hindiTranslation && data.hindiTranslation !== 'अर्थ उपलब्ध नहीं') {
+      return data;
+    }
   } catch {
-    return {
-      word,
-      meaning: 'To communicate or express an idea clearly in conversation.',
-      pronunciation: `/${word.toLowerCase()}/`,
-      hindiTranslation: 'स्पष्ट रूप से व्यक्त करना',
-      synonyms: ['articulate', 'convey', 'express'],
-      antonyms: ['withhold', 'suppress'],
-      exampleSentence: `She used "${word}" confidently in her presentation.`,
-    };
+    // fallback to smart vocabulary engine
   }
+  return await lookupVocabularyWord(word);
 }
 
 export async function getVocabularyNotebook(userId) {

@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Mic, MicOff, Send, Volume2, VolumeX, Sparkles, RefreshCw, Bot, User } from 'lucide-react';
-import VoiceOrb from './VoiceOrb';
+import { Mic, MicOff, Send, Volume2, VolumeX, Sparkles, Bot, User, Copy, Check, RotateCcw, MessageSquare, BookOpen, Mic as MicIcon, Drama } from 'lucide-react';
 import FeedbackCard from './FeedbackCard';
 import { sendChatMessage, startConversationSession, endConversationSession } from '../api/client';
 
@@ -9,7 +8,7 @@ export default function VoiceConversation({ currentUser }) {
     {
       id: 'init-1',
       role: 'ai',
-      content: "Hello! I am TalkMate AI, your personal English communication coach. Tap the glowing orb or type below to practice talking with me!",
+      content: "Hello! I'm your TalkMate AI coach. You can type or tap the microphone to practice English conversation, get instant grammar corrections, and improve your fluency!",
       feedback: null,
       scores: null
     }
@@ -20,10 +19,13 @@ export default function VoiceConversation({ currentUser }) {
   const [mode, setMode] = useState('general');
   const [sessionId, setSessionId] = useState(null);
   const [isAudioEnabled, setIsAudioEnabled] = useState(true);
+  const [copiedId, setCopiedId] = useState(null);
+
   const recognitionRef = useRef(null);
   const messagesEndRef = useRef(null);
   const sessionStartTimeRef = useRef(Date.now());
   const activeSessionRef = useRef(null);
+  const inputRef = useRef(null);
 
   // Initialize and persist backend session when mode or user changes
   useEffect(() => {
@@ -61,7 +63,7 @@ export default function VoiceConversation({ currentUser }) {
     };
   }, [mode, currentUser?.id]);
 
-  // Initialize Web Speech API
+  // Initialize Web Speech API for voice input
   useEffect(() => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechRecognition) {
@@ -96,7 +98,7 @@ export default function VoiceConversation({ currentUser }) {
     }
   }, []);
 
-  // Auto-scroll chat
+  // Auto-scroll chat to bottom
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, status]);
@@ -124,8 +126,8 @@ export default function VoiceConversation({ currentUser }) {
     if (!isAudioEnabled || !window.speechSynthesis) return;
     window.speechSynthesis.cancel();
 
-    // Clean markdown before speaking
-    const clean = text.replace(/[*#_`]/g, '').replace(/📝.*$/s, '').trim();
+    // Clean markdown and coaching headers before speaking
+    const clean = text.replace(/[*#_`]/g, '').replace(/📌.*$/s, '').replace(/📝.*$/s, '').trim();
     const utterance = new SpeechSynthesisUtterance(clean);
     utterance.rate = 1.0;
     utterance.pitch = 1.0;
@@ -148,7 +150,8 @@ export default function VoiceConversation({ currentUser }) {
     const newUserMsg = {
       id: `user-${Date.now()}`,
       role: 'user',
-      content: text
+      content: text,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
 
     setMessages(prev => [...prev, newUserMsg]);
@@ -166,266 +169,443 @@ export default function VoiceConversation({ currentUser }) {
         role: 'ai',
         content: result.conversational || result.response || result.content,
         feedback: result.feedback,
-        scores: result.scores
+        scores: result.scores,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
 
       setMessages(prev => [...prev, aiReply]);
       speakText(result.conversational || result.response || result.content);
     } catch (error) {
-      setStatus('idle');
       console.error(error);
+    } finally {
+      setStatus('idle');
     }
   };
 
+  const handleCopyText = (id, text) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const handleResetChat = () => {
+    window.speechSynthesis?.cancel();
+    setMessages([
+      {
+        id: `init-${Date.now()}`,
+        role: 'ai',
+        content: "Chat reset! What topic or grammar concept would you like to practice today?",
+        feedback: null,
+        scores: null,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      }
+    ]);
+    setInputMessage('');
+  };
+
+  const modes = [
+    { id: 'general', label: '💬 General Conversation', icon: MessageSquare },
+    { id: 'grammar', label: '📝 Grammar Coach', icon: BookOpen },
+    { id: 'pronunciation', label: '🗣️ Pronunciation', icon: MicIcon },
+    { id: 'roleplay', label: '🎭 Roleplay Scenario', icon: Drama }
+  ];
+
   const quickPrompts = [
+    "Check my grammar: 'Yesterday I went to market and buyinged some fruits.'",
     "Tell me about your favorite technology and why you like it.",
     "Could you practice a 2-minute elevator pitch with me?",
-    "Check my grammar: 'Yesterday I went to market and buyinged some fruits.'"
+    "Explain the difference between 'their', 'there', and 'they're'."
   ];
 
   return (
-    <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '0 20px 40px' }}>
-      {/* Mode Selector Pill */}
+    <div style={{
+      maxWidth: '1020px',
+      margin: '0 auto',
+      padding: '0 16px 20px',
+      display: 'flex',
+      flexDirection: 'column',
+      height: 'calc(100vh - 80px)',
+      boxSizing: 'border-box'
+    }}>
+      {/* Top Control Bar */}
       <div style={{
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'center',
-        gap: '8px',
-        margin: '16px 0',
-        flexWrap: 'wrap'
+        justifyContent: 'space-between',
+        padding: '12px 18px',
+        marginBottom: '12px',
+        borderRadius: '16px',
+        background: 'rgba(15, 23, 42, 0.75)',
+        backdropFilter: 'blur(12px)',
+        border: '1px solid var(--border-glass)',
+        flexWrap: 'wrap',
+        gap: '10px'
       }}>
-        {[
-          { id: 'general', label: '💬 General Conversation' },
-          { id: 'grammar', label: '📝 Grammar Coach' },
-          { id: 'pronunciation', label: '🗣️ Pronunciation Trainer' },
-          { id: 'roleplay', label: '🎭 Roleplay (Cafe / Office)' },
-        ].map(m => (
-          <button
-            key={m.id}
-            onClick={() => setMode(m.id)}
-            style={{
-              padding: '6px 14px',
-              borderRadius: '999px',
-              border: 'none',
-              background: mode === m.id ? 'var(--accent-gradient)' : 'rgba(255, 255, 255, 0.06)',
-              color: mode === m.id ? '#ffffff' : 'var(--text-muted)',
-              fontSize: '0.82rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              transition: 'all 0.2s'
-            }}
-          >
-            {m.label}
-          </button>
-        ))}
-      </div>
+        {/* Practice Mode Selector Pills */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+          {modes.map(m => {
+            const isSelected = mode === m.id;
+            return (
+              <button
+                key={m.id}
+                onClick={() => setMode(m.id)}
+                style={{
+                  padding: '6px 14px',
+                  borderRadius: '999px',
+                  border: isSelected ? '1px solid rgba(99, 102, 241, 0.4)' : '1px solid transparent',
+                  background: isSelected ? 'var(--accent-gradient)' : 'rgba(255, 255, 255, 0.05)',
+                  color: isSelected ? '#ffffff' : 'var(--text-muted)',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  transition: 'all 0.2s',
+                  boxShadow: isSelected ? '0 2px 10px rgba(99, 102, 241, 0.3)' : 'none'
+                }}
+              >
+                {m.label}
+              </button>
+            );
+          })}
+        </div>
 
-      {/* Hero Voice Visualizer Orb */}
-      <div className="glass-panel" style={{
-        padding: '24px',
-        textAlign: 'center',
-        marginBottom: '24px',
-        background: 'radial-gradient(ellipse at center, rgba(30, 27, 75, 0.6) 0%, rgba(15, 23, 42, 0.8) 100%)'
-      }}>
-        <VoiceOrb status={status} onClick={toggleListening} />
-        
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', marginTop: '8px' }}>
-          <button
-            onClick={toggleListening}
-            className={status === 'listening' ? 'btn-primary' : 'btn-secondary'}
-            style={{
-              background: status === 'listening' ? '#ef4444' : undefined,
-              boxShadow: status === 'listening' ? '0 0 20px rgba(239, 68, 68, 0.6)' : undefined
-            }}
-          >
-            {status === 'listening' ? <MicOff size={18} /> : <Mic size={18} />}
-            <span>{status === 'listening' ? 'Stop Listening' : 'Start Voice Chat'}</span>
-          </button>
-
+        {/* Audio & New Chat Controls */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <button
             onClick={() => setIsAudioEnabled(!isAudioEnabled)}
-            className="btn-secondary"
-            title="Toggle Voice Speech Synthesis"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 12px',
+              borderRadius: '8px',
+              border: '1px solid var(--border-glass)',
+              background: 'rgba(255, 255, 255, 0.04)',
+              color: isAudioEnabled ? 'var(--accent-emerald)' : 'var(--text-subtle)',
+              fontSize: '0.78rem',
+              fontWeight: 600,
+              cursor: 'pointer'
+            }}
+            title={isAudioEnabled ? "Speech voice is active" : "Speech voice is muted"}
           >
-            {isAudioEnabled ? <Volume2 size={18} color="var(--accent-emerald)" /> : <VolumeX size={18} color="var(--text-subtle)" />}
-            <span>{isAudioEnabled ? 'Voice Audio: On' : 'Voice Audio: Muted'}</span>
+            {isAudioEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+            <span>{isAudioEnabled ? 'Voice: On' : 'Voice: Muted'}</span>
+          </button>
+
+          <button
+            onClick={handleResetChat}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 12px',
+              borderRadius: '8px',
+              border: '1px solid var(--border-glass)',
+              background: 'rgba(255, 255, 255, 0.04)',
+              color: 'var(--text-muted)',
+              fontSize: '0.78rem',
+              fontWeight: 600,
+              cursor: 'pointer'
+            }}
+            title="Start New Conversation"
+          >
+            <RotateCcw size={14} />
+            <span>New Chat</span>
           </button>
         </div>
       </div>
 
-      {/* Conversation Thread */}
-      <div className="glass-panel" style={{
-        padding: '24px',
-        minHeight: '380px',
-        maxHeight: '480px',
+      {/* Main Chat Thread (ChatGPT / Gemini style) */}
+      <div style={{
+        flex: 1,
         overflowY: 'auto',
+        padding: '16px 20px',
+        borderRadius: '20px',
+        background: 'rgba(15, 23, 42, 0.5)',
+        backdropFilter: 'blur(10px)',
+        border: '1px solid var(--border-glass)',
         display: 'flex',
         flexDirection: 'column',
-        gap: '16px',
-        marginBottom: '20px'
+        gap: '20px',
+        marginBottom: '12px'
       }}>
-        {messages.map(msg => (
-          <div
-            key={msg.id}
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: msg.role === 'user' ? 'flex-end' : 'flex-start',
-            }}
-          >
+        {messages.map((msg) => {
+          const isUser = msg.role === 'user';
+          return (
+            <div
+              key={msg.id}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: isUser ? 'flex-end' : 'flex-start',
+                width: '100%'
+              }}
+            >
+              <div style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '12px',
+                maxWidth: '85%',
+                flexDirection: isUser ? 'row-reverse' : 'row'
+              }}>
+                {/* Avatar Icon */}
+                <div style={{
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '50%',
+                  background: isUser ? 'var(--accent-gradient)' : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  boxShadow: isUser ? '0 2px 10px rgba(99, 102, 241, 0.4)' : '0 2px 10px rgba(16, 185, 129, 0.4)',
+                  fontWeight: 700,
+                  fontSize: '0.85rem',
+                  color: '#ffffff'
+                }}>
+                  {isUser ? (
+                    currentUser?.name ? currentUser.name.charAt(0).toUpperCase() : <User size={18} />
+                  ) : (
+                    <Bot size={18} />
+                  )}
+                </div>
+
+                {/* Message Bubble Body */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div style={{
+                    padding: '14px 18px',
+                    borderRadius: isUser ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                    background: isUser
+                      ? 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)'
+                      : 'rgba(30, 41, 59, 0.85)',
+                    color: '#ffffff',
+                    fontSize: '0.96rem',
+                    lineHeight: 1.6,
+                    border: isUser ? 'none' : '1px solid rgba(255, 255, 255, 0.08)',
+                    boxShadow: isUser ? '0 4px 16px rgba(79, 70, 229, 0.25)' : '0 4px 16px rgba(0, 0, 0, 0.2)',
+                    wordBreak: 'break-word',
+                    whiteSpace: 'pre-wrap'
+                  }}>
+                    {msg.content}
+                  </div>
+
+                  {/* Message Action Toolbar */}
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    padding: '0 4px',
+                    fontSize: '0.72rem',
+                    color: 'var(--text-subtle)',
+                    justifyContent: isUser ? 'flex-end' : 'flex-start'
+                  }}>
+                    {msg.time && <span>{msg.time}</span>}
+
+                    {!isUser && (
+                      <>
+                        <button
+                          onClick={() => speakText(msg.content)}
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: 'var(--text-subtle)',
+                            cursor: 'pointer',
+                            padding: '2px 4px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            fontSize: '0.72rem'
+                          }}
+                          title="Listen to this message"
+                        >
+                          <Volume2 size={13} />
+                          <span>Listen</span>
+                        </button>
+
+                        <button
+                          onClick={() => handleCopyText(msg.id, msg.content)}
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: copiedId === msg.id ? 'var(--accent-emerald)' : 'var(--text-subtle)',
+                            cursor: 'pointer',
+                            padding: '2px 4px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            fontSize: '0.72rem'
+                          }}
+                          title="Copy text"
+                        >
+                          {copiedId === msg.id ? <Check size={13} /> : <Copy size={13} />}
+                          <span>{copiedId === msg.id ? 'Copied!' : 'Copy'}</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* AI Coaching Feedback & Scores Card */}
+              {!isUser && (msg.feedback || msg.scores) && (
+                <div style={{ width: '85%', marginLeft: '48px', marginTop: '6px' }}>
+                  <FeedbackCard feedback={msg.feedback} scores={msg.scores} />
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        {/* Thinking / Typing Pulse Indicator */}
+        {status === 'thinking' && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginLeft: '48px' }}>
             <div style={{
               display: 'flex',
-              alignItems: 'flex-start',
-              gap: '10px',
-              maxWidth: '85%',
-              flexDirection: msg.role === 'user' ? 'row-reverse' : 'row'
+              alignItems: 'center',
+              gap: '6px',
+              padding: '12px 18px',
+              borderRadius: '16px',
+              background: 'rgba(30, 41, 59, 0.7)',
+              border: '1px solid rgba(255, 255, 255, 0.08)'
             }}>
-              {/* Avatar Icon */}
-              <div style={{
-                width: '34px',
-                height: '34px',
-                borderRadius: '50%',
-                background: msg.role === 'user' ? 'var(--accent-cyan)' : 'var(--accent-primary)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0
-              }}>
-                {msg.role === 'user' ? <User size={18} color="#0f172a" /> : <Bot size={18} color="#ffffff" />}
-              </div>
-
-              {/* Message Bubble */}
-              <div style={{
-                padding: '12px 18px',
-                borderRadius: '16px',
-                background: msg.role === 'user'
-                  ? 'linear-gradient(135deg, #4f46e5 0%, #3730a3 100%)'
-                  : 'rgba(255, 255, 255, 0.06)',
-                color: '#ffffff',
-                fontSize: '0.94rem',
-                lineHeight: 1.5,
-                border: msg.role === 'user' ? 'none' : '1px solid var(--border-glass)',
-                boxShadow: msg.role === 'user' ? '0 4px 15px rgba(79, 70, 229, 0.3)' : 'none'
-              }}>
-                {msg.content}
-              </div>
+              <span className="typing-dot" style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#818cf8', animation: 'typing 1.4s infinite ease-in-out' }}></span>
+              <span className="typing-dot" style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#818cf8', animation: 'typing 1.4s infinite ease-in-out 0.2s' }}></span>
+              <span className="typing-dot" style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#818cf8', animation: 'typing 1.4s infinite ease-in-out 0.4s' }}></span>
+              <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginLeft: '8px' }}>
+                TalkMate AI is evaluating your English...
+              </span>
             </div>
-
-            {/* AI Feedback Attached */}
-            {msg.role === 'ai' && (msg.feedback || msg.scores) && (
-              <div style={{ width: '85%', marginLeft: '44px' }}>
-                <FeedbackCard feedback={msg.feedback} scores={msg.scores} />
-              </div>
-            )}
-          </div>
-        ))}
-
-        {status === 'thinking' && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--text-muted)' }}>
-            <RefreshCw size={16} className="spin" style={{ animation: 'spin 1.5s linear infinite' }} />
-            <span style={{ fontSize: '0.86rem' }}>TalkMate AI is formulating coaching advice...</span>
           </div>
         )}
+
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Suggested Starter Chips */}
+      {/* Starter Prompts Carousel Chips */}
       <div style={{
         display: 'flex',
         alignItems: 'center',
         gap: '8px',
         overflowX: 'auto',
-        marginBottom: '16px',
-        paddingBottom: '4px'
+        marginBottom: '10px',
+        padding: '2px 4px',
+        whiteSpace: 'nowrap',
+        scrollbarWidth: 'none'
       }}>
-        <Sparkles size={16} color="var(--accent-amber)" style={{ flexShrink: 0 }} />
-        <span style={{ fontSize: '0.78rem', color: 'var(--text-subtle)', flexShrink: 0, fontWeight: 600 }}>Try saying:</span>
+        <Sparkles size={15} color="var(--accent-amber)" style={{ flexShrink: 0 }} />
+        <span style={{ fontSize: '0.76rem', color: 'var(--text-subtle)', fontWeight: 600, flexShrink: 0 }}>Try asking:</span>
         {quickPrompts.map((prompt, i) => (
           <button
             key={i}
             onClick={() => handleSendMessage(prompt)}
             style={{
-              padding: '4px 12px',
+              padding: '5px 12px',
               borderRadius: '999px',
               background: 'rgba(255, 255, 255, 0.04)',
               border: '1px solid var(--border-glass)',
               color: 'var(--text-muted)',
               fontSize: '0.78rem',
-              whiteSpace: 'nowrap',
               cursor: 'pointer',
-              transition: 'all 0.2s'
+              transition: 'all 0.2s',
+              flexShrink: 0
             }}
-            onMouseEnter={e => e.currentTarget.style.color = 'var(--text-main)'}
-            onMouseLeave={e => e.currentTarget.style.color = 'var(--text-muted)'}
+            onMouseEnter={e => {
+              e.currentTarget.style.color = '#ffffff';
+              e.currentTarget.style.background = 'rgba(255, 255, 255, 0.08)';
+            }}
+            onMouseLeave={e => {
+              e.currentTarget.style.color = 'var(--text-muted)';
+              e.currentTarget.style.background = 'rgba(255, 255, 255, 0.04)';
+            }}
           >
             "{prompt}"
           </button>
         ))}
       </div>
 
-      {/* Input Bar */}
+      {/* Floating Bottom Input Dock (ChatGPT / Gemini style) */}
       <form
         onSubmit={(e) => { e.preventDefault(); handleSendMessage(); }}
-        className="glass-panel"
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '12px',
+          gap: '10px',
           padding: '8px 12px 8px 18px',
-          background: 'rgba(15, 23, 42, 0.95)'
+          borderRadius: '24px',
+          background: 'rgba(15, 23, 42, 0.95)',
+          backdropFilter: 'blur(16px)',
+          border: '1px solid rgba(255, 255, 255, 0.12)',
+          boxShadow: '0 8px 30px rgba(0, 0, 0, 0.4)'
         }}
       >
         <input
+          ref={inputRef}
           type="text"
           value={inputMessage}
           onChange={(e) => setInputMessage(e.target.value)}
-          placeholder="Speak into microphone or type your message..."
+          placeholder={status === 'listening' ? 'Listening to your voice... speak now!' : 'Speak into microphone or type your message in English...'}
           style={{
             flex: 1,
             background: 'transparent',
             border: 'none',
             outline: 'none',
             color: '#ffffff',
-            fontSize: '0.95rem',
-            fontFamily: 'inherit'
+            fontSize: '0.96rem',
+            fontFamily: 'inherit',
+            padding: '8px 0'
           }}
         />
 
+        {/* Microphone Button with Listening Glow */}
         <button
           type="button"
           onClick={toggleListening}
           style={{
             background: status === 'listening' ? '#ef4444' : 'rgba(255, 255, 255, 0.08)',
             border: 'none',
-            borderRadius: '10px',
-            width: '40px',
-            height: '40px',
+            borderRadius: '50%',
+            width: '42px',
+            height: '42px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             color: '#ffffff',
             cursor: 'pointer',
-            transition: 'all 0.2s'
+            transition: 'all 0.2s',
+            boxShadow: status === 'listening' ? '0 0 16px rgba(239, 68, 68, 0.8)' : 'none'
           }}
-          title="Microphone input"
+          title={status === 'listening' ? 'Click to stop listening' : 'Click to speak'}
         >
-          {status === 'listening' ? <MicOff size={18} /> : <Mic size={18} />}
+          {status === 'listening' ? <MicOff size={19} /> : <Mic size={19} />}
         </button>
 
+        {/* Send Button */}
         <button
           type="submit"
-          className="btn-primary"
-          style={{ padding: '10px 18px', borderRadius: '10px' }}
+          disabled={!inputMessage.trim() || status === 'thinking'}
+          style={{
+            background: inputMessage.trim() ? 'var(--accent-gradient)' : 'rgba(255, 255, 255, 0.05)',
+            border: 'none',
+            borderRadius: '50%',
+            width: '42px',
+            height: '42px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: inputMessage.trim() ? '#ffffff' : 'var(--text-subtle)',
+            cursor: inputMessage.trim() ? 'pointer' : 'default',
+            transition: 'all 0.2s',
+            boxShadow: inputMessage.trim() ? '0 2px 12px rgba(99, 102, 241, 0.4)' : 'none'
+          }}
+          title="Send Message (Enter)"
         >
-          <Send size={16} />
-          <span>Send</span>
+          <Send size={18} />
         </button>
       </form>
 
       <style>{`
-        @keyframes spin {
-          0% { transform: rotate(0deg); }
-          100% { transform: rotate(360deg); }
+        @keyframes typing {
+          0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+          30% { transform: translateY(-4px); opacity: 1; }
         }
       `}</style>
     </div>

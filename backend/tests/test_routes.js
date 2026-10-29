@@ -8,7 +8,7 @@ import {
   generateToken,
   verifyToken,
   sanitizeUser,
-} from './src/services/auth.js';
+} from '../src/services/auth.js';
 
 console.log('--- Testing TalkMate AI Auth Route Scenarios ---');
 

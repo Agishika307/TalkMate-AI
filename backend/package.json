@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
-    "test": "node test_auth.js && node test_routes.js"
+    "test": "node tests/test_auth.js && node tests/test_routes.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

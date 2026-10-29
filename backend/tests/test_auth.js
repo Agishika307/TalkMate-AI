@@ -2,21 +2,21 @@
 // Automated verification tests for Google Sign-In, Password Hashing, JWT Tokens, and Account Linking
 
 import assert from 'assert';
-import { verifyGoogleIdToken } from './src/services/googleAuth.js';
+import { verifyGoogleIdToken } from '../src/services/googleAuth.js';
 import {
   hashPassword,
   comparePassword,
   generateToken,
   verifyToken,
   sanitizeUser,
-} from './src/services/auth.js';
+} from '../src/services/auth.js';
 import {
   createUser,
   getUserByEmail,
   getUserByGoogleId,
   linkGoogleAccount,
   setUserPassword,
-} from './src/services/user.js';
+} from '../src/services/user.js';
 
 console.log('--- Starting TalkMate AI Authentication Unit & Integration Tests ---');
 
