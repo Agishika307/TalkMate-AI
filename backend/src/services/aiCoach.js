@@ -258,6 +258,34 @@ function fallbackResponse(userMessage) {
   let deduction = 0;
   let hasMajorError = false;
 
+  // Check ALL CAPS input (e.g. "HE MY IS.")
+  const isAllCaps = raw === raw.toUpperCase() && /[A-Z]/.test(raw) && words.length > 1;
+  if (isAllCaps) {
+    corrected = corrected.charAt(0).toUpperCase() + corrected.slice(1).toLowerCase();
+    issues.push("Avoid typing in ALL CAPS in spoken and written practice");
+    deduction += 0.5;
+  }
+
+  // Fragment / Nonsense Syntax Detection
+  // 1. Jumbled pronoun and possessive fragments (e.g. "he my is", "she me are", "they my are")
+  if (/\b(he|she|it|they|we|i|you)\s+my\s+(is|are|am|was|were)\b/i.test(corrected)) {
+    corrected = corrected.replace(/\b(he|she|it)\s+my\s+is\b/gi, '$1 is mine');
+    corrected = corrected.replace(/\b(they|we|you)\s+my\s+are\b/gi, '$1 are mine');
+    issues.push(`'${raw.trim()}' is a jumbled phrase with incorrect word order. Say 'He is mine' or 'He is my friend'`);
+    deduction += 5.0;
+    hasMajorError = true;
+  } else if (/\b(my|your|his|her|our|their)\s+(is|are|am|was|were|has|have|had)\b/i.test(corrected)) {
+    // Possessive determiner immediately before verb without head noun
+    issues.push("A possessive determiner like 'my' cannot immediately precede a verb. Use a noun (e.g. 'my friend is...') or a possessive pronoun like 'mine'");
+    deduction += 4.5;
+    hasMajorError = true;
+  } else if (words.length <= 3 && /\b(is|are|am|was|were)\b[.?!]*$/i.test(raw.trim()) && !/^(yes|no|so)\b/i.test(raw.trim())) {
+    // Dangling copula in short phrase without predicate (e.g. "He is.", "He my is.")
+    issues.push("Incomplete sentence: a linking verb needs a predicate noun or adjective (e.g. 'He is here' or 'He is my friend')");
+    deduction += 4.0;
+    hasMajorError = true;
+  }
+
   const PLURAL_SUBJECTS = new Set([
     'you', 'we', 'they', 'these', 'those', 'people', 'children',
     'men', 'women', 'police', 'both', 'many', 'several', 'few', 'all'

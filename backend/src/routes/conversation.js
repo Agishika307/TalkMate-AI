@@ -20,6 +20,25 @@ router.post('/start', optionalAuth, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// POST /api/conversation/chat (stateless AI coach direct evaluation)
+router.post('/chat', async (req, res, next) => {
+  try {
+    const { message, content, history = [], mode = 'general', role = null, level = 'intermediate' } = req.body;
+    const userText = message || content;
+    if (!userText) return res.status(400).json({ error: 'message or content is required' });
+    const { chat } = await import('../services/aiCoach.js');
+    const result = await chat(userText, history, mode, role, level);
+    res.json({
+      role: 'ai',
+      content: result.conversational,
+      conversational: result.conversational,
+      feedback: result.feedback,
+      scores: result.scores,
+      fullResponse: result.fullResponse,
+    });
+  } catch (err) { next(err); }
+});
+
 // POST /api/conversation/:id/message
 router.post('/:id/message', optionalAuth, async (req, res, next) => {
   try {
