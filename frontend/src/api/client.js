@@ -3,8 +3,22 @@
 import { evaluateSpeechInput } from './linguisticEngine';
 import { lookupVocabularyWord } from './vocabularyEngine';
 
-export const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/, '');
-export const WS_BASE_URL = API_BASE_URL.replace(/^http/, 'ws');
+const defaultBaseUrl =
+  typeof window !== 'undefined' &&
+  window.location.hostname !== 'localhost' &&
+  window.location.hostname !== '127.0.0.1'
+    ? '' // Same-origin relative path for deployed Vercel frontend + backend
+    : 'http://localhost:8000'; // Local development default
+
+export const API_BASE_URL = (
+  import.meta.env.VITE_API_URL !== undefined && import.meta.env.VITE_API_URL !== ''
+    ? import.meta.env.VITE_API_URL
+    : defaultBaseUrl
+).replace(/\/+$/, '');
+
+export const WS_BASE_URL =
+  import.meta.env.VITE_WS_URL ||
+  (API_BASE_URL ? API_BASE_URL.replace(/^http/, 'ws') : 'ws://localhost:8000');
 
 async function request(endpoint, options = {}) {
   const url = `${API_BASE_URL}${endpoint}`;

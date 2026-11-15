@@ -2,32 +2,63 @@ import 'dotenv/config';
 import pg from 'pg';
 const { Pool } = pg;
 
-let pool;
+let pool = null;
+let initPromise = null;
+let tablesCreated = false;
 
 export function getDb() {
-  if (!pool) throw new Error('DB not initialised - call initDb() first');
+  if (!pool) {
+    if (!process.env.DATABASE_URL) {
+      throw new Error('DATABASE_URL environment variable is not configured');
+    }
+    const isLocalDb =
+      process.env.DATABASE_URL.includes('localhost') ||
+      process.env.DATABASE_URL.includes('127.0.0.1');
+
+    pool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      ssl: isLocalDb ? false : { rejectUnauthorized: false },
+      max: process.env.NODE_ENV === 'production' ? 5 : 10,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 8000,
+    });
+
+    pool.on('error', (err) => {
+      console.error('[PostgreSQL] Unexpected client error:', err.message);
+    });
+  }
   return pool;
 }
 
 export async function initDb() {
-  const isLocalDb = !process.env.DATABASE_URL || 
-    process.env.DATABASE_URL.includes('localhost') || 
-    process.env.DATABASE_URL.includes('127.0.0.1');
-
-  pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-    ssl: isLocalDb ? false : { rejectUnauthorized: false },
-  });
-
-  // Test connection
-  const client = await pool.connect();
-  try {
-    await client.query('SELECT 1');
-    console.log('PostgreSQL connected');
-    await createTables(client);
-  } finally {
-    client.release();
+  if (!process.env.DATABASE_URL) {
+    console.warn('[DB] Warning: DATABASE_URL is not set.');
+    return;
   }
+
+  if (tablesCreated) {
+    return;
+  }
+
+  if (!initPromise) {
+    initPromise = (async () => {
+      const activePool = getDb();
+      const client = await activePool.connect();
+      try {
+        await client.query('SELECT 1');
+        console.log('PostgreSQL connected');
+        await createTables(client);
+        tablesCreated = true;
+      } finally {
+        client.release();
+      }
+    })().catch((err) => {
+      initPromise = null; // Reset so retry is possible
+      throw err;
+    });
+  }
+
+  return initPromise;
 }
 
 async function createTables(client) {

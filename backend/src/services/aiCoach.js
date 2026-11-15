@@ -57,33 +57,60 @@ async function callGemini(prompt) {
   }
 }
 
-// Hugging Face Custom Trained Model (Ishika307/talkmate-ai-llama3-model)
+// Custom Trained Model (Self-Hosted Endpoint / Tunnel or HF Router)
 async function callCustomModel(prompt) {
+  const customUrl = process.env.CUSTOM_MODEL_URL;
   const apiKey = process.env.HUGGINGFACE_API_KEY;
   const modelId = process.env.CUSTOM_MODEL_ID;
-  if (!apiKey || !modelId) return null;
+
+  // Determine endpoint URL
+  const endpointUrl = customUrl || (modelId ? `https://router.huggingface.co/hf-inference/models/${modelId}` : null);
+  if (!endpointUrl) return null;
+
+  const authToken = process.env.CUSTOM_MODEL_AUTH_TOKEN || apiKey;
+  const headers = { 'Content-Type': 'application/json' };
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
 
   try {
-    const res = await fetch(`https://router.huggingface.co/hf-inference/models/${modelId}`, {
+    const res = await fetch(endpointUrl, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
+      headers,
       body: JSON.stringify({
+        prompt: prompt,
         inputs: prompt,
-        parameters: { max_new_tokens: 250, temperature: 0.7 },
+        max_tokens: 250,
+        parameters: { max_new_tokens: 250, temperature: 0.3 },
       }),
-      signal: AbortSignal.timeout(25000),
+      signal: AbortSignal.timeout(30000),
     });
+
     if (!res.ok) {
-      console.warn('[CustomModel] API status:', res.status);
+      console.warn('[CustomModel] Endpoint returned status:', res.status);
       return null;
     }
+
     const data = await res.json();
+
+    // 1. Direct text field (FastAPI { generated_text: "..." } or { response: "..." })
+    if (typeof data?.generated_text === 'string') {
+      return data.generated_text.trim();
+    }
+    if (typeof data?.response === 'string') {
+      return data.response.trim();
+    }
+
+    // 2. HF format (e.g. [{ generated_text: "..." }])
     if (Array.isArray(data) && data[0]?.generated_text) {
       return data[0].generated_text.replace(prompt, '').trim();
     }
+
+    // 3. Gradio Space format (e.g. { data: ["..."] })
+    if (Array.isArray(data?.data) && typeof data.data[0] === 'string') {
+      return data.data[0].trim();
+    }
+
     return null;
   } catch (err) {
     console.warn('[CustomModel] Request failed:', err.message);
