@@ -24,6 +24,40 @@ export const CURATED_VOCABULARY = {
     synonyms: ['drowsy', 'tired', 'sluggish', 'somnolent', 'exhausted'],
     antonyms: ['awake', 'alert', 'energetic', 'lively']
   },
+  pessimist: {
+    word: 'pessimist',
+    pronunciation: '/ˈpesɪmɪst/',
+    partOfSpeech: 'noun',
+    hindiTranslation: 'निराशावादी (Nirashawadi)',
+    meaning: 'A person who tends to see the worst aspect of things or believe that the worst will happen.',
+    meanings: [
+      {
+        partOfSpeech: 'noun',
+        definition: 'A person who habitually expects negative outcomes.',
+        example: "Don't be such a pessimist; setbacks are simply learning opportunities."
+      }
+    ],
+    exampleSentence: 'A pessimist sees difficulty in every opportunity; an optimist sees opportunity in every difficulty.',
+    synonyms: ['cynic', 'defeatist', 'skeptic', 'doubter', 'gloom monger'],
+    antonyms: ['optimist', 'idealist', 'dreamer']
+  },
+  optimist: {
+    word: 'optimist',
+    pronunciation: '/ˈɒptɪmɪst/',
+    partOfSpeech: 'noun',
+    hindiTranslation: 'आशावादी (Aashawadi)',
+    meaning: 'A person who tends to be hopeful and confident about the future.',
+    meanings: [
+      {
+        partOfSpeech: 'noun',
+        definition: 'A person disposed to take a favorable view of events.',
+        example: 'She is an optimist who believes technology can solve major global challenges.'
+      }
+    ],
+    exampleSentence: 'Being an optimist helps you stay motivated and persevere through difficult challenges.',
+    synonyms: ['positive thinker', 'idealist', 'dreamer'],
+    antonyms: ['pessimist', 'cynic', 'defeatist']
+  },
   articulate: {
     word: 'articulate',
     pronunciation: '/ɑːrˈtɪkjələt/',
@@ -327,6 +361,32 @@ const QUICK_HINDI_MAP = {
   health: 'स्वास्थ्य / सेहत',
   food: 'भोजन / खाना',
   water: 'पानी / जल'
+};
+
+export const COMMON_VOCAB_TYPOS = {
+  pressimist: 'pessimist',
+  pesimist: 'pessimist',
+  pessemist: 'pessimist',
+  optimiss: 'optimist',
+  enviroment: 'environment',
+  goverment: 'government',
+  definately: 'definitely',
+  definitly: 'definitely',
+  seperate: 'separate',
+  untill: 'until',
+  recieved: 'received',
+  recieve: 'receive',
+  neccessary: 'necessary',
+  succesful: 'successful',
+  truely: 'truly',
+  grammer: 'grammar',
+  occurred: 'occurred',
+  occured: 'occurred',
+  pronounciation: 'pronunciation',
+  articulat: 'articulate',
+  resiliant: 'resilient',
+  empaty: 'empathy',
+  pragmetick: 'pragmatic',
 };
 
 /**

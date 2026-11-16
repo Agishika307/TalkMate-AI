@@ -57,33 +57,60 @@ async function callGemini(prompt) {
   }
 }
 
-// Hugging Face Custom Trained Model (Ishika307/talkmate-ai-llama3-model)
+// Custom Trained Model (Self-Hosted Endpoint / Tunnel or HF Router)
 async function callCustomModel(prompt) {
+  const customUrl = process.env.CUSTOM_MODEL_URL;
   const apiKey = process.env.HUGGINGFACE_API_KEY;
   const modelId = process.env.CUSTOM_MODEL_ID;
-  if (!apiKey || !modelId) return null;
+
+  // Determine endpoint URL
+  const endpointUrl = customUrl || (modelId ? `https://router.huggingface.co/hf-inference/models/${modelId}` : null);
+  if (!endpointUrl) return null;
+
+  const authToken = process.env.CUSTOM_MODEL_AUTH_TOKEN || apiKey;
+  const headers = { 'Content-Type': 'application/json' };
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
 
   try {
-    const res = await fetch(`https://router.huggingface.co/hf-inference/models/${modelId}`, {
+    const res = await fetch(endpointUrl, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
+      headers,
       body: JSON.stringify({
+        prompt: prompt,
         inputs: prompt,
-        parameters: { max_new_tokens: 250, temperature: 0.7 },
+        max_tokens: 250,
+        parameters: { max_new_tokens: 250, temperature: 0.3 },
       }),
-      signal: AbortSignal.timeout(25000),
+      signal: AbortSignal.timeout(30000),
     });
+
     if (!res.ok) {
-      console.warn('[CustomModel] API status:', res.status);
+      console.warn('[CustomModel] Endpoint returned status:', res.status);
       return null;
     }
+
     const data = await res.json();
+
+    // 1. Direct text field (FastAPI { generated_text: "..." } or { response: "..." })
+    if (typeof data?.generated_text === 'string') {
+      return data.generated_text.trim();
+    }
+    if (typeof data?.response === 'string') {
+      return data.response.trim();
+    }
+
+    // 2. HF format (e.g. [{ generated_text: "..." }])
     if (Array.isArray(data) && data[0]?.generated_text) {
       return data[0].generated_text.replace(prompt, '').trim();
     }
+
+    // 3. Gradio Space format (e.g. { data: ["..."] })
+    if (Array.isArray(data?.data) && typeof data.data[0] === 'string') {
+      return data.data[0].trim();
+    }
+
     return null;
   } catch (err) {
     console.warn('[CustomModel] Request failed:', err.message);
@@ -230,6 +257,34 @@ function fallbackResponse(userMessage) {
   const issues = [];
   let deduction = 0;
   let hasMajorError = false;
+
+  // Check ALL CAPS input (e.g. "HE MY IS.")
+  const isAllCaps = raw === raw.toUpperCase() && /[A-Z]/.test(raw) && words.length > 1;
+  if (isAllCaps) {
+    corrected = corrected.charAt(0).toUpperCase() + corrected.slice(1).toLowerCase();
+    issues.push("Avoid typing in ALL CAPS in spoken and written practice");
+    deduction += 0.5;
+  }
+
+  // Fragment / Nonsense Syntax Detection
+  // 1. Jumbled pronoun and possessive fragments (e.g. "he my is", "she me are", "they my are")
+  if (/\b(he|she|it|they|we|i|you)\s+my\s+(is|are|am|was|were)\b/i.test(corrected)) {
+    corrected = corrected.replace(/\b(he|she|it)\s+my\s+is\b/gi, '$1 is mine');
+    corrected = corrected.replace(/\b(they|we|you)\s+my\s+are\b/gi, '$1 are mine');
+    issues.push(`'${raw.trim()}' is a jumbled phrase with incorrect word order. Say 'He is mine' or 'He is my friend'`);
+    deduction += 5.0;
+    hasMajorError = true;
+  } else if (/\b(my|your|his|her|our|their)\s+(is|are|am|was|were|has|have|had)\b/i.test(corrected)) {
+    // Possessive determiner immediately before verb without head noun
+    issues.push("A possessive determiner like 'my' cannot immediately precede a verb. Use a noun (e.g. 'my friend is...') or a possessive pronoun like 'mine'");
+    deduction += 4.5;
+    hasMajorError = true;
+  } else if (words.length <= 3 && /\b(is|are|am|was|were)\b[.?!]*$/i.test(raw.trim()) && !/^(yes|no|so)\b/i.test(raw.trim())) {
+    // Dangling copula in short phrase without predicate (e.g. "He is.", "He my is.")
+    issues.push("Incomplete sentence: a linking verb needs a predicate noun or adjective (e.g. 'He is here' or 'He is my friend')");
+    deduction += 4.0;
+    hasMajorError = true;
+  }
 
   const PLURAL_SUBJECTS = new Set([
     'you', 'we', 'they', 'these', 'those', 'people', 'children',
