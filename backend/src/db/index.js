@@ -127,6 +127,8 @@ async function createTables(client) {
       created_at       TIMESTAMPTZ DEFAULT NOW()
     );
 
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_vocabulary_user_lower_word ON vocabulary_words (user_id, LOWER(TRIM(word)));
+
     CREATE TABLE IF NOT EXISTS interview_reports (
       id              TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
       user_id         TEXT NOT NULL,

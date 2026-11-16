@@ -149,19 +149,49 @@ export async function startConversationSession(userId, mode = 'general', role = 
 
 export async function sendChatMessage(message, history = [], mode = 'general', role = null, _level = 'intermediate', sessionId = null) {
   const sid = sessionId || _activeSessionId;
-  // Use active session if available
+  // 1. If we have a backend session that is not offline-only, try session endpoint
   if (sid && !sid.startsWith('offline_')) {
     try {
       const data = await request(`/api/conversation/${sid}/message`, {
         method: 'POST',
-        body: JSON.stringify({ content: message }),
+        body: JSON.stringify({ content: message, mode, history }),
       });
-      if (data) return data;
-    } catch { /* fall through to fallback */ }
+      if (data && (data.feedback !== undefined || data.content || data.conversational)) return data;
+    } catch (e) {
+      console.warn('[API] Session message failed, falling back to direct AI endpoint:', e.message);
+    }
   }
 
-  // Intelligent speech & grammar evaluation fallback
-  return evaluateSpeechInput(message);
+  // 2. Try stateless direct chat endpoint on backend
+  try {
+    const data = await request('/api/conversation/chat', {
+      method: 'POST',
+      body: JSON.stringify({
+        message,
+        content: message,
+        history,
+        mode,
+        role,
+        level: _level,
+      }),
+    });
+    if (data && (data.feedback !== undefined || data.content || data.conversational)) {
+      return {
+        id: `msg_${Date.now()}`,
+        sessionId: sid || 'stateless',
+        role: 'ai',
+        content: data.conversational || data.content,
+        conversational: data.conversational || data.content,
+        feedback: data.feedback,
+        scores: data.scores,
+      };
+    }
+  } catch (e) {
+    console.warn('[API] Direct backend chat failed, using linguistic engine fallback:', e.message);
+  }
+
+  // 3. Fallback to client-side linguistic/conversational engine
+  return evaluateSpeechInput(message, history, mode);
 }
 
 export async function endConversationSession(sessionId, duration = 0) {
@@ -243,15 +273,15 @@ export async function getVocabularyNotebook(userId) {
   }
 }
 
-export async function saveVocabularyWord(word, userId) {
-  try {
-    const url = userId
-      ? `/api/vocabulary/save/${encodeURIComponent(word)}?userId=${encodeURIComponent(userId)}`
-      : `/api/vocabulary/save/${encodeURIComponent(word)}`;
-    return await request(url, { method: 'POST' });
-  } catch {
-    return { status: 'saved', word };
-  }
+export async function saveVocabularyWord(word, userId, details = {}) {
+  const clean = (word || '').trim();
+  const url = userId
+    ? `/api/vocabulary/save/${encodeURIComponent(clean)}?userId=${encodeURIComponent(userId)}`
+    : `/api/vocabulary/save/${encodeURIComponent(clean)}`;
+  return await request(url, {
+    method: 'POST',
+    body: JSON.stringify({ userId, word: clean, ...details }),
+  });
 }
 
 export async function toggleWordMastery(wordId) {
@@ -262,12 +292,11 @@ export async function toggleWordMastery(wordId) {
   }
 }
 
-export async function deleteVocabularyWord(wordId) {
-  try {
-    return await request(`/api/vocabulary/${wordId}`, { method: 'DELETE' });
-  } catch {
-    return null;
-  }
+export async function deleteVocabularyWord(wordId, userId = null) {
+  const url = userId
+    ? `/api/vocabulary/${encodeURIComponent(wordId)}?userId=${encodeURIComponent(userId)}`
+    : `/api/vocabulary/${encodeURIComponent(wordId)}`;
+  return await request(url, { method: 'DELETE' });
 }
 
 // ─── Progress ─────────────────────────────────────────────────────────────────

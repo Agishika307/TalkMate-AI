@@ -63,7 +63,7 @@ export async function startSession({ userId, mode = 'general', role = null }) {
 }
 
 // ─── Send message ─────────────────────────────────────────────────────────────
-export async function sendMessage(sessionId, { content, audioUrl = null }) {
+export async function sendMessage(sessionId, { content, audioUrl = null, mode = null, history: clientHistory = null }) {
   let session = null;
   let history = [];
 
@@ -73,6 +73,11 @@ export async function sendMessage(sessionId, { content, audioUrl = null }) {
     const { rows: sessionRows } = await db.query('SELECT * FROM sessions WHERE id = $1', [sessionId]);
     if (sessionRows.length) {
       session = sessionRows[0];
+      if (mode && session.mode !== mode) {
+        session.mode = mode;
+        await db.query('UPDATE sessions SET mode = $1 WHERE id = $2', [mode, sessionId]).catch(() => {});
+      }
+
       await db.query(
         `INSERT INTO conversation_messages (id, session_id, role, content, audio_url, created_at)
          VALUES ($1, $2, 'user', $3, $4, NOW())`,
@@ -94,18 +99,26 @@ export async function sendMessage(sessionId, { content, audioUrl = null }) {
     session = inMemorySessions.get(sessionId) || {
       id: sessionId,
       user_id: 'guest_user',
-      mode: 'general',
+      mode: mode || 'general',
       role: null,
       status: 'active',
     };
+    if (mode) session.mode = mode;
+    inMemorySessions.set(sessionId, session);
+
     const memMsgs = inMemoryMessages.get(sessionId) || [];
     memMsgs.push({ id: uuidv4(), role: 'user', content, created_at: new Date().toISOString() });
     inMemoryMessages.set(sessionId, memMsgs);
     history = memMsgs.map((m) => ({ role: m.role, content: m.content }));
   }
 
+  // If client provided a richer history, use it to ensure multi-turn context
+  if (Array.isArray(clientHistory) && clientHistory.length > 0 && history.length <= 1) {
+    history = clientHistory;
+  }
+
   // 3. Call AI Coach
-  const result = await chat(content, history, session.mode, session.role);
+  const result = await chat(content, history, session.mode || mode || 'general', session.role);
   const aiMsgId = uuidv4();
 
   // 4. Try updating DB

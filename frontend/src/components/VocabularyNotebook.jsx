@@ -1,55 +1,122 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Sparkles, Check, Bookmark, BookOpen, Volume2 } from 'lucide-react';
-import { analyzeVocabularyWord, getVocabularyNotebook, saveVocabularyWord } from '../api/client';
+import { Search, Sparkles, Check, Bookmark, BookOpen, Volume2, Trash2, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { analyzeVocabularyWord, getVocabularyNotebook, saveVocabularyWord, deleteVocabularyWord } from '../api/client';
 
 export default function VocabularyNotebook({ currentUser }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [analyzedWord, setAnalyzedWord] = useState(null);
   const [savedWords, setSavedWords] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+  const [toast, setToast] = useState(null); // { type: 'success' | 'warning' | 'info' | 'error', text: '' }
 
   useEffect(() => {
     getVocabularyNotebook(currentUser?.id).then(setSavedWords);
   }, [currentUser]);
+
+  // Auto-dismiss toast
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   const handleAnalyze = async (e) => {
     e?.preventDefault();
     const query = searchTerm.trim();
     if (!query) return;
 
-    setAnalyzedWord(null); // Clear previous search results immediately
+    setAnalyzedWord(null);
     setIsSearching(true);
+    setToast(null);
     try {
       const data = await analyzeVocabularyWord(query);
       setAnalyzedWord(data);
+    } catch (err) {
+      setToast({ type: 'error', text: err.message || 'Word analysis failed.' });
     } finally {
       setIsSearching(false);
     }
   };
 
   const handleSaveWord = async () => {
-    if (!analyzedWord) return;
-    await saveVocabularyWord(analyzedWord.word, currentUser?.id);
+    if (!analyzedWord || isSaving) return;
+    const wordToSave = (analyzedWord.word || '').trim();
+    if (!wordToSave) return;
 
-    setSavedWords(prev => [
-      {
+    // 1. Case-insensitive & trimmed duplicate check against local notebook
+    const alreadyExists = savedWords.some(
+      (w) => w.word && w.word.trim().toLowerCase() === wordToSave.toLowerCase()
+    );
+
+    if (alreadyExists) {
+      setToast({ type: 'warning', text: 'This word is already saved in your notebook.' });
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const res = await saveVocabularyWord(wordToSave, currentUser?.id, {
+        meaning: analyzedWord.meaning,
+        hindiTranslation: analyzedWord.hindiTranslation,
+        exampleSentence: analyzedWord.exampleSentence,
+      });
+
+      const newEntry = res?.word || {
         id: String(Date.now()),
-        word: analyzedWord.word,
+        word: wordToSave,
         meaning: analyzedWord.meaning,
         hindiTranslation: analyzedWord.hindiTranslation,
         difficulty: 'intermediate',
-        mastered: false
-      },
-      ...prev
-    ]);
+        mastered: false,
+      };
+
+      setSavedWords((prev) => [
+        newEntry,
+        ...prev.filter((w) => w.word?.trim().toLowerCase() !== wordToSave.toLowerCase())
+      ]);
+      setToast({ type: 'success', text: `"${wordToSave}" saved to your notebook!` });
+    } catch (err) {
+      if (err.status === 409 || err.message?.includes('already saved') || err.data?.error?.includes('already saved')) {
+        setToast({ type: 'warning', text: 'This word is already saved in your notebook.' });
+      } else {
+        setToast({ type: 'error', text: err.message || 'Failed to save word.' });
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDeleteWord = async (wordId, wordName) => {
+    const confirmed = window.confirm(`Are you sure you want to delete "${wordName}" from your notebook?`);
+    if (!confirmed) return;
+
+    setDeletingId(wordId);
+    try {
+      // Optimistic immediate UI removal
+      setSavedWords((prev) => prev.filter((w) => w.id !== wordId));
+      await deleteVocabularyWord(wordId, currentUser?.id);
+      setToast({ type: 'info', text: `"${wordName}" deleted from your notebook.` });
+    } catch (err) {
+      console.error('Delete word error:', err);
+      // Re-fetch to synchronize state if backend fails
+      getVocabularyNotebook(currentUser?.id).then(setSavedWords);
+      setToast({ type: 'error', text: 'Failed to delete word. Please try again.' });
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   const toggleMastery = (id) => {
-    setSavedWords(prev => prev.map(w => w.id === id ? { ...w, mastered: !w.mastered } : w));
+    setSavedWords((prev) =>
+      prev.map((w) => (w.id === id ? { ...w, mastered: !w.mastered } : w))
+    );
   };
 
   const playPronunciation = (word) => {
     if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(word);
     utterance.lang = 'en-US';
     window.speechSynthesis.speak(utterance);
@@ -66,6 +133,56 @@ export default function VocabularyNotebook({ currentUser }) {
           Deepen your spoken English with contextual meanings, Hindi translations, and active recall
         </p>
       </div>
+
+      {/* Toast Notification Banner */}
+      {toast && (
+        <div style={{
+          maxWidth: '640px',
+          margin: '0 auto 20px',
+          padding: '12px 18px',
+          borderRadius: '12px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+          fontSize: '0.9rem',
+          fontWeight: 600,
+          background: toast.type === 'warning'
+            ? 'rgba(245, 158, 11, 0.15)'
+            : (toast.type === 'error'
+              ? 'rgba(239, 68, 68, 0.15)'
+              : 'rgba(16, 185, 129, 0.15)'),
+          border: toast.type === 'warning'
+            ? '1px solid rgba(245, 158, 11, 0.35)'
+            : (toast.type === 'error'
+              ? '1px solid rgba(239, 68, 68, 0.35)'
+              : '1px solid rgba(16, 185, 129, 0.35)'),
+          color: toast.type === 'warning'
+            ? '#fbbf24'
+            : (toast.type === 'error' ? '#f87171' : '#34d399'),
+          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.25)',
+          animation: 'fadeIn 0.25s ease-in-out'
+        }}>
+          {toast.type === 'warning' || toast.type === 'error' ? (
+            <AlertCircle size={18} />
+          ) : (
+            <CheckCircle2 size={18} />
+          )}
+          <span style={{ flex: 1 }}>{toast.text}</span>
+          <button
+            onClick={() => setToast(null)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: 'inherit',
+              cursor: 'pointer',
+              fontSize: '0.85rem',
+              padding: '0 4px'
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* Search Input Box */}
       <form
@@ -86,7 +203,7 @@ export default function VocabularyNotebook({ currentUser }) {
           type="text"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          placeholder="Look up any word (e.g. Articulate, Empathy, Pragmatic)..."
+          placeholder="Look up any word (e.g. Articulate, Empathy, Pragmatic, Pessimist)..."
           style={{
             flex: 1,
             background: 'transparent',
@@ -100,6 +217,7 @@ export default function VocabularyNotebook({ currentUser }) {
         <button
           type="submit"
           className="btn-primary"
+          disabled={isSearching}
           style={{ padding: '8px 18px', borderRadius: '10px' }}
         >
           <Sparkles size={16} />
@@ -175,13 +293,26 @@ export default function VocabularyNotebook({ currentUser }) {
 
             <button
               onClick={handleSaveWord}
+              disabled={isSaving}
               className="btn-secondary"
-              style={{ fontSize: '0.85rem', padding: '8px 14px' }}
+              style={{ fontSize: '0.85rem', padding: '8px 14px', display: 'flex', alignItems: 'center', gap: '6px' }}
             >
               <Bookmark size={15} />
-              <span>Save to Notebook</span>
+              <span>{isSaving ? 'Saving...' : 'Save to Notebook'}</span>
             </button>
           </div>
+
+          {/* Did you mean banner if typo was corrected */}
+          {analyzedWord.didYouMean && (
+            <div style={{
+              fontSize: '0.84rem',
+              color: 'var(--accent-cyan)',
+              marginBottom: '12px',
+              fontWeight: 600
+            }}>
+              💡 Showing results for <em>"{analyzedWord.didYouMean}"</em> (corrected from "{analyzedWord.searchedWord}")
+            </div>
+          )}
 
           {/* Hindi Meaning Badge */}
           {analyzedWord.hindiTranslation && (
@@ -235,13 +366,12 @@ export default function VocabularyNotebook({ currentUser }) {
               </div>
             </div>
           ) : (
-            /* Single English Meaning */
             <p style={{ fontSize: '0.98rem', color: 'var(--text-main)', marginBottom: '14px', lineHeight: 1.6 }}>
               {analyzedWord.meaning}
             </p>
           )}
 
-          {/* Example Sentence (if not already listed in meanings) */}
+          {/* Example Sentence */}
           {analyzedWord.exampleSentence && (!analyzedWord.meanings || analyzedWord.meanings.length <= 1) && (
             <div style={{
               background: 'rgba(255, 255, 255, 0.03)',
@@ -326,73 +456,117 @@ export default function VocabularyNotebook({ currentUser }) {
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
-            {savedWords.map(w => (
-            <div
-              key={w.id}
-              className="glass-panel glass-panel-interactive"
-              style={{
-                padding: '18px',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between'
-              }}
-            >
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                  <h4 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>{w.word}</h4>
+            {savedWords.map((w) => (
+              <div
+                key={w.id}
+                className="glass-panel glass-panel-interactive"
+                style={{
+                  padding: '18px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between'
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                    <h4 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>{w.word}</h4>
+                    <button
+                      onClick={() => toggleMastery(w.id)}
+                      style={{
+                        border: 'none',
+                        background: w.mastered ? 'rgba(16, 185, 129, 0.15)' : 'rgba(255, 255, 255, 0.05)',
+                        color: w.mastered ? 'var(--accent-emerald)' : 'var(--text-subtle)',
+                        padding: '4px 10px',
+                        borderRadius: '999px',
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px'
+                      }}
+                    >
+                      {w.mastered && <Check size={12} />}
+                      <span>{w.mastered ? 'Mastered' : 'Learning'}</span>
+                    </button>
+                  </div>
+
+                  {w.hindiTranslation && (
+                    <div style={{ fontSize: '0.82rem', color: '#fbbf24', marginBottom: '8px', fontWeight: 600 }}>
+                      🇮🇳 {w.hindiTranslation}
+                    </div>
+                  )}
+
+                  <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', lineHeight: 1.5, margin: '0 0 10px' }}>
+                    {w.meaning}
+                  </p>
+
+                  {w.exampleSentence && (
+                    <div style={{
+                      fontSize: '0.78rem',
+                      color: 'var(--text-subtle)',
+                      fontStyle: 'italic',
+                      marginBottom: '10px',
+                      borderLeft: '2px solid rgba(99, 102, 241, 0.4)',
+                      paddingLeft: '6px'
+                    }}>
+                      "{w.exampleSentence}"
+                    </div>
+                  )}
+                </div>
+
+                {/* Card Action Footer: Delete & Pronounce */}
+                <div style={{
+                  marginTop: '14px',
+                  paddingTop: '10px',
+                  borderTop: '1px solid rgba(255, 255, 255, 0.06)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between'
+                }}>
                   <button
-                    onClick={() => toggleMastery(w.id)}
+                    onClick={() => handleDeleteWord(w.id, w.word)}
+                    disabled={deletingId === w.id}
                     style={{
-                      border: 'none',
-                      background: w.mastered ? 'rgba(16, 185, 129, 0.15)' : 'rgba(255, 255, 255, 0.05)',
-                      color: w.mastered ? 'var(--accent-emerald)' : 'var(--text-subtle)',
+                      background: 'rgba(239, 68, 68, 0.08)',
+                      border: '1px solid rgba(239, 68, 68, 0.25)',
+                      color: '#f87171',
+                      cursor: deletingId === w.id ? 'not-allowed' : 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      fontSize: '0.74rem',
+                      fontWeight: 600,
                       padding: '4px 10px',
-                      borderRadius: '999px',
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
+                      borderRadius: '8px',
+                      transition: 'all 0.2s',
+                    }}
+                    title={`Delete "${w.word}" from notebook`}
+                  >
+                    <Trash2 size={13} />
+                    <span>{deletingId === w.id ? 'Deleting...' : 'Delete'}</span>
+                  </button>
+
+                  <button
+                    onClick={() => playPronunciation(w.word)}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: 'var(--text-subtle)',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '4px'
+                      gap: '4px',
+                      fontSize: '0.78rem'
                     }}
                   >
-                    {w.mastered && <Check size={12} />}
-                    <span>{w.mastered ? 'Mastered' : 'Learning'}</span>
+                    <Volume2 size={14} />
+                    <span>Listen</span>
                   </button>
                 </div>
-
-                {w.hindiTranslation && (
-                  <div style={{ fontSize: '0.82rem', color: '#fbbf24', marginBottom: '8px' }}>
-                    {w.hindiTranslation}
-                  </div>
-                )}
-
-                <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-                  {w.meaning}
-                </p>
               </div>
-
-              <div style={{ marginTop: '14px', display: 'flex', justifyContent: 'flex-end' }}>
-                <button
-                  onClick={() => playPronunciation(w.word)}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    color: 'var(--text-subtle)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    fontSize: '0.78rem'
-                  }}
-                >
-                  <Volume2 size={14} />
-                  <span>Listen</span>
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
         )}
       </div>
     </div>

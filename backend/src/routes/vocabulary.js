@@ -25,7 +25,14 @@ router.get('/analyze/:word', async (req, res, next) => {
 router.post('/save/:word', optionalAuth, async (req, res, next) => {
   try {
     const userId = req.user?.id || req.query.userId || req.body?.userId || 'guest_user';
-    const word = await addWord({ userId, word: req.params.word });
+    const { meaning, hindiTranslation, exampleSentence } = req.body || {};
+    const word = await addWord({
+      userId,
+      word: req.params.word,
+      meaning,
+      hindiTranslation,
+      exampleSentence,
+    });
     res.status(201).json({ status: 'saved', word });
   } catch (err) { next(err); }
 });
@@ -41,10 +48,16 @@ router.get('/:userId', optionalAuth, async (req, res, next) => {
 // POST /api/vocabulary
 router.post('/', optionalAuth, async (req, res, next) => {
   try {
-    const { userId, word, meaning, exampleSentence } = req.body;
+    const { userId, word, meaning, hindiTranslation, exampleSentence } = req.body;
     if (!word) return res.status(400).json({ error: 'word is required' });
     const effectiveUserId = req.user?.id || userId || 'guest_user';
-    const saved = await addWord({ userId: effectiveUserId, word, meaning, exampleSentence });
+    const saved = await addWord({
+      userId: effectiveUserId,
+      word,
+      meaning,
+      hindiTranslation,
+      exampleSentence,
+    });
     res.status(201).json(saved);
   } catch (err) { next(err); }
 });
@@ -60,8 +73,9 @@ router.patch('/:wordId/master', optionalAuth, async (req, res, next) => {
 // DELETE /api/vocabulary/:wordId
 router.delete('/:wordId', optionalAuth, async (req, res, next) => {
   try {
-    await deleteWord(req.params.wordId);
-    res.json({ message: 'Word deleted successfully' });
+    const userId = req.user?.id || req.query.userId || req.body?.userId || null;
+    await deleteWord(req.params.wordId, userId);
+    res.json({ message: 'Word deleted successfully', wordId: req.params.wordId });
   } catch (err) { next(err); }
 });
 

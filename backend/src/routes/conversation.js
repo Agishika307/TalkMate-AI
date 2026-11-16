@@ -42,9 +42,9 @@ router.post('/chat', async (req, res, next) => {
 // POST /api/conversation/:id/message
 router.post('/:id/message', optionalAuth, async (req, res, next) => {
   try {
-    const { content, audioUrl } = req.body;
+    const { content, audioUrl, mode, history } = req.body;
     if (!content) return res.status(400).json({ error: 'content is required' });
-    const result = await sendMessage(req.params.id, { content, audioUrl });
+    const result = await sendMessage(req.params.id, { content, audioUrl, mode, history });
     res.json(result);
   } catch (err) { next(err); }
 });

@@ -95,9 +95,16 @@ export async function getUserWords(userId) {
   try {
     const db = getDb();
     const { rows } = await db.query(
-      'SELECT * FROM vocabulary_words WHERE user_id = $1 ORDER BY created_at DESC',
+      `SELECT id, user_id, word, meaning,
+              COALESCE(hindi_translation, '') as "hindiTranslation",
+              COALESCE(example_sentence, '') as "exampleSentence",
+              mastered, created_at
+       FROM vocabulary_words
+       WHERE user_id = $1
+       ORDER BY created_at DESC`,
       [userId]
     );
+    inMemoryVocabulary.set(userId, rows);
     return rows;
   } catch (err) {
     console.warn('[Vocabulary] DB unavailable, returning in-memory notebook:', err.message);
@@ -106,14 +113,48 @@ export async function getUserWords(userId) {
 }
 
 // ─── Save a word ──────────────────────────────────────────────────────────────
-export async function addWord({ userId, word, meaning = null, exampleSentence = null }) {
+export async function addWord({ userId, word, meaning = null, hindiTranslation = null, exampleSentence = null }) {
+  const cleanWord = (word || '').trim();
+  if (!cleanWord) {
+    const err = new Error('Word is required');
+    err.status = 400;
+    throw err;
+  }
+  const cleanUserId = userId || 'guest_user';
+
+  // 1. Case-insensitive duplicate check in DB or in-memory
+  let isDuplicate = false;
+  try {
+    const db = getDb();
+    const { rows } = await db.query(
+      'SELECT id, word FROM vocabulary_words WHERE user_id = $1 AND LOWER(TRIM(word)) = LOWER($2)',
+      [cleanUserId, cleanWord]
+    );
+    if (rows.length > 0) isDuplicate = true;
+  } catch {
+    const inMemList = inMemoryVocabulary.get(cleanUserId) || [];
+    if (inMemList.some((w) => w.word && w.word.trim().toLowerCase() === cleanWord.toLowerCase())) {
+      isDuplicate = true;
+    }
+  }
+
+  if (isDuplicate) {
+    const err = new Error('This word is already saved in your notebook.');
+    err.status = 409;
+    err.code = 'DUPLICATE_WORD';
+    throw err;
+  }
+
   const id = uuidv4();
   const entry = {
     id,
-    user_id: userId,
-    word,
+    user_id: cleanUserId,
+    word: cleanWord,
     meaning: meaning || 'Key vocabulary from TalkMate AI',
+    hindi_translation: hindiTranslation || null,
+    hindiTranslation: hindiTranslation || null,
     example_sentence: exampleSentence || 'Practiced in TalkMate AI',
+    exampleSentence: exampleSentence || 'Practiced in TalkMate AI',
     mastered: false,
     created_at: new Date().toISOString(),
   };
@@ -121,16 +162,22 @@ export async function addWord({ userId, word, meaning = null, exampleSentence = 
   try {
     const db = getDb();
     const { rows } = await db.query(
-      `INSERT INTO vocabulary_words (id, user_id, word, meaning, example_sentence)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT DO NOTHING RETURNING *`,
-      [id, userId, word, entry.meaning, entry.example_sentence]
+      `INSERT INTO vocabulary_words (id, user_id, word, meaning, hindi_translation, example_sentence)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, user_id, word, meaning,
+                 COALESCE(hindi_translation, '') as "hindiTranslation",
+                 COALESCE(example_sentence, '') as "exampleSentence",
+                 mastered, created_at`,
+      [id, cleanUserId, cleanWord, entry.meaning, entry.hindi_translation, entry.example_sentence]
     );
-    return rows[0] ?? entry;
+    const saved = rows[0] ?? entry;
+    const existing = inMemoryVocabulary.get(cleanUserId) || [];
+    inMemoryVocabulary.set(cleanUserId, [saved, ...existing.filter((w) => w.id !== id)]);
+    return saved;
   } catch (err) {
     console.warn('[Vocabulary] DB unavailable, saving in-memory:', err.message);
-    const existing = inMemoryVocabulary.get(userId) || [];
-    inMemoryVocabulary.set(userId, [entry, ...existing]);
+    const existing = inMemoryVocabulary.get(cleanUserId) || [];
+    inMemoryVocabulary.set(cleanUserId, [entry, ...existing]);
     return entry;
   }
 }
@@ -151,14 +198,30 @@ export async function toggleMastery(wordId) {
   }
 }
 
-// ─── Delete a word ────────────────────────────────────────────────────────────
-export async function deleteWord(wordId) {
+// ─── Delete a word (user-scoped) ──────────────────────────────────────────────
+export async function deleteWord(wordId, userId = null) {
   try {
     const db = getDb();
-    await db.query('DELETE FROM vocabulary_words WHERE id = $1', [wordId]);
+    if (userId) {
+      await db.query('DELETE FROM vocabulary_words WHERE id = $1 AND user_id = $2', [wordId, userId]);
+    } else {
+      await db.query('DELETE FROM vocabulary_words WHERE id = $1', [wordId]);
+    }
   } catch (err) {
     console.warn('[Vocabulary] DB deleteWord failed:', err.message);
   }
+
+  // Also remove from in-memory store
+  if (userId) {
+    const list = inMemoryVocabulary.get(userId) || [];
+    inMemoryVocabulary.set(userId, list.filter((w) => w.id !== wordId));
+  } else {
+    for (const [uid, list] of inMemoryVocabulary.entries()) {
+      inMemoryVocabulary.set(uid, list.filter((w) => w.id !== wordId));
+    }
+  }
+
+  return true;
 }
 
 // ─── Analyze a word via AI or Curated Dictionary ──────────────────────────────
