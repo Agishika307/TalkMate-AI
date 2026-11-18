@@ -86,6 +86,9 @@ export async function getUserByGoogleId(googleId) {
 
 
 
+
+
+
 export async function createUser({ name, email, passwordHash = null, googleId = null, avatarUrl = null }) {
   const cleanEmail = email ? email.trim().toLowerCase() : null;
   const displayName = name ? name.trim() : (cleanEmail ? cleanEmail.split('@')[0] : 'Learner');
