@@ -169,13 +169,27 @@ function handleGrammarCoach(raw) {
     };
   }
 
-  let corrected = raw;
+  let cleanedRaw = raw.replace(/^[\s\-_.,!?:;"'()]+|[\s\-_.,!?:;"'()]+$/g, '').trim();
+  if (!cleanedRaw) {
+    return {
+      content: 'I did not catch that. Could you please say or type that again?',
+      conversational: 'I did not catch that. Could you please say or type that again?',
+      feedback: {
+        original: raw || '(silence)',
+        corrected: 'Hello! I am ready to practice speaking with you.',
+        explanation: 'No speech input detected. Speak clearly into the microphone or type your message.'
+      },
+      scores: { grammar: 1.0, fluency: 1.0, vocabulary: 1.0, confidence: 1.0, overall: 1.0 }
+    };
+  }
+
+  let corrected = cleanedRaw;
   const issues = [];
   let deduction = 0;
   let hasMajorError = false;
 
   // Check ALL CAPS input
-  const isAllCaps = raw === raw.toUpperCase() && /[A-Z]/.test(raw) && words.length > 1;
+  const isAllCaps = cleanedRaw === cleanedRaw.toUpperCase() && /[A-Z]/.test(cleanedRaw) && words.length > 1;
   if (isAllCaps) {
     corrected = corrected.charAt(0).toUpperCase() + corrected.slice(1).toLowerCase();
     issues.push("Avoid typing in ALL CAPS in spoken and written practice");

@@ -389,6 +389,32 @@ export const COMMON_VOCAB_TYPOS = {
   pragmetick: 'pragmatic',
 };
 
+const COMMON_TYPOS = {
+  pressimist: 'pessimist',
+  pesimist: 'pessimist',
+  pessemist: 'pessimist',
+  optimiss: 'optimist',
+  enviroment: 'environment',
+  goverment: 'government',
+  definately: 'definitely',
+  definitly: 'definitely',
+  seperate: 'separate',
+  untill: 'until',
+  recieved: 'received',
+  recieve: 'receive',
+  neccessary: 'necessary',
+  succesful: 'successful',
+  truely: 'truly',
+  grammer: 'grammar',
+  occurred: 'occurred',
+  occured: 'occurred',
+  pronounciation: 'pronunciation',
+  articulat: 'articulate',
+  resiliant: 'resilient',
+  empaty: 'empathy',
+  pragmetick: 'pragmatic',
+};
+
 /**
  * High-accuracy vocabulary lookup engine
  * 1. Checks curated high-accuracy lexicon.
@@ -396,14 +422,18 @@ export const COMMON_VOCAB_TYPOS = {
  * 3. Associates genuine, accurate Hindi translation.
  */
 export async function lookupVocabularyWord(searchWord) {
-  const clean = (searchWord || '').trim().toLowerCase();
+  const rawInput = (searchWord || '').trim();
+  const clean = rawInput.toLowerCase();
   if (!clean) {
     throw new Error('Please enter a word to search.');
   }
 
+  // Auto-correct common typos (e.g. "pressimist" -> "pessimist")
+  const targetWord = COMMON_TYPOS[clean] || clean;
+
   // 1. Direct match in curated lexicon
-  if (CURATED_VOCABULARY[clean]) {
-    const item = CURATED_VOCABULARY[clean];
+  if (CURATED_VOCABULARY[targetWord]) {
+    const item = CURATED_VOCABULARY[targetWord];
     return {
       word: item.word,
       pronunciation: item.pronunciation,
@@ -413,9 +443,11 @@ export async function lookupVocabularyWord(searchWord) {
       meanings: item.meanings,
       exampleSentence: item.exampleSentence,
       synonyms: item.synonyms || [],
-      antonyms: item.antonyms || []
+      antonyms: item.antonyms || [],
+      didYouMean: targetWord !== clean ? targetWord : null
     };
   }
+
 
   // 2. Fetch live data from Free Dictionary API
   let dictData = null;

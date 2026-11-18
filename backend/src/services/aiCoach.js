@@ -330,15 +330,16 @@ function handleGeneralConversation(userMessage, history = []) {
 // ─── Grammar Coach Fallback (Only for Grammar Mode or explicit check) ─────────
 function handleGrammarCoach(userMessage) {
   const raw = (userMessage || '').trim();
-  const words = raw.split(/\s+/).filter(Boolean);
+  const cleanedRaw = raw.replace(/^[\s\-_.,!?:;"'()]+|[\s\-_.,!?:;"'()]+$/g, '').trim();
+  const words = cleanedRaw.split(/\s+/).filter(Boolean);
 
-  let corrected = raw;
+  let corrected = cleanedRaw || raw;
   const issues = [];
   let deduction = 0;
   let hasMajorError = false;
 
   // Capitalize ALL CAPS
-  const isAllCaps = raw === raw.toUpperCase() && /[A-Z]/.test(raw) && words.length > 1;
+  const isAllCaps = cleanedRaw === cleanedRaw.toUpperCase() && /[A-Z]/.test(cleanedRaw) && words.length > 1;
   if (isAllCaps) {
     corrected = corrected.charAt(0).toUpperCase() + corrected.slice(1).toLowerCase();
     issues.push("Avoid typing in ALL CAPS in spoken and written practice");
