@@ -77,10 +77,14 @@ export async function getUserByGoogleId(googleId) {
 }
 
 
+  export function sanitizeUser(user) {
   if (!user) return null;
   const { password_hash, ...safeUser } = user;
   return safeUser;
 }
+
+
+
 
 export async function createUser({ name, email, passwordHash = null, googleId = null, avatarUrl = null }) {
   const cleanEmail = email ? email.trim().toLowerCase() : null;
