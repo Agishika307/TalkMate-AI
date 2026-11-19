@@ -217,9 +217,9 @@ export default function LandingPage({ onOpenAuth, onTryDemo, isBackendConnected,
           margin: '0 auto',
           padding: '30px',
           borderRadius: '24px',
-          background: 'radial-gradient(ellipse at center, rgba(30, 27, 75, 0.5) 0%, rgba(15, 23, 42, 0.8) 100%)',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
-          boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.7)'
+          background: theme === 'light' ? 'var(--bg-card)' : 'radial-gradient(ellipse at center, rgba(30, 27, 75, 0.5) 0%, rgba(15, 23, 42, 0.8) 100%)',
+          border: '1px solid var(--border-glass)',
+          boxShadow: 'var(--shadow-card)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '14px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -235,7 +235,7 @@ export default function LandingPage({ onOpenAuth, onTryDemo, isBackendConnected,
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px', textAlign: 'left' }}>
             {/* User Quote */}
-            <div style={{ background: 'rgba(255, 255, 255, 0.04)', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-glass)' }}>
+            <div style={{ background: 'var(--bg-subtle)', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-glass)' }}>
               <div style={{ fontSize: '0.74rem', color: '#f87171', fontWeight: 700, marginBottom: '6px' }}>ORIGINAL SPOKEN SENTENCE</div>
               <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', fontStyle: 'italic', margin: 0 }}>
                 "Yesterday in my interview I was not able to explained the project properly."
@@ -243,9 +243,9 @@ export default function LandingPage({ onOpenAuth, onTryDemo, isBackendConnected,
             </div>
 
             {/* AI Upgrade */}
-            <div style={{ background: 'rgba(16, 185, 129, 0.06)', padding: '16px', borderRadius: '12px', border: '1px solid rgba(16, 185, 129, 0.25)' }}>
+            <div style={{ background: 'rgba(16, 185, 129, 0.08)', padding: '16px', borderRadius: '12px', border: '1px solid rgba(16, 185, 129, 0.25)' }}>
               <div style={{ fontSize: '0.74rem', color: 'var(--accent-emerald)', fontWeight: 700, marginBottom: '6px' }}>POLISHED BUSINESS VERSION</div>
-              <p style={{ fontSize: '0.9rem', color: '#ffffff', fontWeight: 600, margin: 0 }}>
+              <p style={{ fontSize: '0.9rem', color: 'var(--text-main)', fontWeight: 600, margin: 0 }}>
                 "Yesterday in my interview, I struggled to articulate the project's technical architecture clearly."
               </p>
             </div>
@@ -268,7 +268,7 @@ export default function LandingPage({ onOpenAuth, onTryDemo, isBackendConnected,
         }}>
           {stats.map((s, idx) => (
             <div key={idx}>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: '#ffffff', marginBottom: '4px' }}>
+              <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '4px' }}>
                 {s.value}
               </div>
               <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>

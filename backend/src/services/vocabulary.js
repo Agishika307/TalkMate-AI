@@ -139,7 +139,7 @@ export async function addWord({ userId, word, meaning = null, hindiTranslation =
   }
 
   if (isDuplicate) {
-    const err = new Error('This word is already saved in your notebook.');
+    const err = new Error('This word is already in your vocabulary.');
     err.status = 409;
     err.code = 'DUPLICATE_WORD';
     throw err;
@@ -175,6 +175,12 @@ export async function addWord({ userId, word, meaning = null, hindiTranslation =
     inMemoryVocabulary.set(cleanUserId, [saved, ...existing.filter((w) => w.id !== id)]);
     return saved;
   } catch (err) {
+    if (err.code === '23505') {
+      const dupErr = new Error('This word is already in your vocabulary.');
+      dupErr.status = 409;
+      dupErr.code = 'DUPLICATE_WORD';
+      throw dupErr;
+    }
     console.warn('[Vocabulary] DB unavailable, saving in-memory:', err.message);
     const existing = inMemoryVocabulary.get(cleanUserId) || [];
     inMemoryVocabulary.set(cleanUserId, [entry, ...existing]);

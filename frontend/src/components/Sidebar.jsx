@@ -166,7 +166,7 @@ export default function Sidebar({
           alignItems: 'center',
           justifyContent: isCollapsed ? 'center' : 'space-between',
           gap: '8px',
-          background: 'rgba(255, 255, 255, 0.02)'
+          background: 'var(--bg-subtle)'
         }}>
           <div
             title={`Current Streak: ${currentUser.streak || 0} days`}
@@ -192,15 +192,16 @@ export default function Sidebar({
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
-              background: 'rgba(245, 158, 11, 0.12)',
+              background: 'var(--badge-hindi-bg)',
+              border: '1px solid var(--badge-hindi-border)',
               padding: isCollapsed ? '6px' : '4px 8px',
               borderRadius: '8px',
               fontSize: '0.78rem',
               fontWeight: 700,
-              color: '#fbbf24'
+              color: 'var(--badge-hindi-text)'
             }}
           >
-            <Coins size={14} color="#fbbf24" />
+            <Coins size={14} color="var(--badge-hindi-text)" />
             {!isCollapsed && <span>{currentUser.coins || 0} coins</span>}
           </div>
         </div>
@@ -243,7 +244,7 @@ export default function Sidebar({
                 position: 'relative'
               }}
               onMouseEnter={e => {
-                if (!isActive) e.currentTarget.style.background = 'rgba(255, 255, 255, 0.05)';
+                if (!isActive) e.currentTarget.style.background = 'var(--bg-card-hover)';
               }}
               onMouseLeave={e => {
                 if (!isActive) e.currentTarget.style.background = 'transparent';
@@ -296,7 +297,7 @@ export default function Sidebar({
             padding: isCollapsed ? '10px 0' : '8px 12px',
             borderRadius: '10px',
             border: '1px solid var(--border-glass)',
-            background: 'rgba(255, 255, 255, 0.04)',
+            background: 'var(--bg-subtle)',
             color: 'var(--text-main)',
             cursor: 'pointer',
             fontSize: '0.82rem',
@@ -318,7 +319,8 @@ export default function Sidebar({
             justifyContent: isCollapsed ? 'center' : 'space-between',
             padding: isCollapsed ? '6px 0' : '6px 8px',
             borderRadius: '10px',
-            background: 'rgba(255, 255, 255, 0.03)',
+            background: 'var(--bg-subtle)',
+            border: '1px solid var(--border-subtle)',
             gap: '8px'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', overflow: 'hidden' }}>

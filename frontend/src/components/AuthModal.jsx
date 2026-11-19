@@ -281,7 +281,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'signup', onA
         <div style={{
           display: 'grid',
           gridTemplateColumns: '1fr 1fr',
-          background: 'rgba(255, 255, 255, 0.05)',
+          background: 'var(--bg-subtle)',
           padding: '4px',
           borderRadius: '10px',
           marginBottom: '20px',
@@ -363,8 +363,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'signup', onA
                     width: '100%',
                     padding: '11px 12px 11px 38px',
                     borderRadius: '10px',
-                    border: '1px solid var(--border-glass)',
-                    background: 'rgba(255, 255, 255, 0.05)',
+                    border: '1px solid var(--border-input)',
+                    background: 'var(--bg-input)',
                     color: 'var(--text-main)',
                     fontSize: '0.9rem',
                     outline: 'none'
@@ -391,8 +391,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'signup', onA
                   width: '100%',
                   padding: '11px 12px 11px 38px',
                   borderRadius: '10px',
-                  border: '1px solid var(--border-glass)',
-                  background: 'rgba(255, 255, 255, 0.05)',
+                  border: '1px solid var(--border-input)',
+                  background: 'var(--bg-input)',
                   color: 'var(--text-main)',
                   fontSize: '0.9rem',
                   outline: 'none'
@@ -418,8 +418,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'signup', onA
                   width: '100%',
                   padding: '11px 12px 11px 38px',
                   borderRadius: '10px',
-                  border: '1px solid var(--border-glass)',
-                  background: 'rgba(255, 255, 255, 0.05)',
+                  border: '1px solid var(--border-input)',
+                  background: 'var(--bg-input)',
                   color: 'var(--text-main)',
                   fontSize: '0.9rem',
                   outline: 'none'

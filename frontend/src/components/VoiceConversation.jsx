@@ -235,9 +235,10 @@ export default function VoiceConversation({ currentUser }) {
         padding: '12px 18px',
         marginBottom: '12px',
         borderRadius: '16px',
-        background: 'rgba(15, 23, 42, 0.75)',
+        background: 'var(--bg-card)',
         backdropFilter: 'blur(12px)',
         border: '1px solid var(--border-glass)',
+        boxShadow: 'var(--shadow-card)',
         flexWrap: 'wrap',
         gap: '10px'
       }}>
@@ -320,9 +321,10 @@ export default function VoiceConversation({ currentUser }) {
         overflowY: 'auto',
         padding: '16px 20px',
         borderRadius: '20px',
-        background: 'rgba(15, 23, 42, 0.5)',
+        background: 'var(--bg-chat)',
         backdropFilter: 'blur(10px)',
         border: '1px solid var(--border-glass)',
+        boxShadow: 'var(--shadow-card)',
         display: 'flex',
         flexDirection: 'column',
         gap: '20px',
@@ -376,12 +378,12 @@ export default function VoiceConversation({ currentUser }) {
                     borderRadius: isUser ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
                     background: isUser
                       ? 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)'
-                      : 'rgba(30, 41, 59, 0.85)',
-                    color: '#ffffff',
+                      : 'var(--bg-bubble-ai)',
+                    color: isUser ? '#ffffff' : 'var(--text-bubble-ai)',
                     fontSize: '0.96rem',
                     lineHeight: 1.6,
-                    border: isUser ? 'none' : '1px solid rgba(255, 255, 255, 0.08)',
-                    boxShadow: isUser ? '0 4px 16px rgba(79, 70, 229, 0.25)' : '0 4px 16px rgba(0, 0, 0, 0.2)',
+                    border: isUser ? 'none' : '1px solid var(--border-bubble-ai)',
+                    boxShadow: isUser ? '0 4px 16px rgba(79, 70, 229, 0.25)' : 'var(--shadow-card)',
                     wordBreak: 'break-word',
                     whiteSpace: 'pre-wrap'
                   }}>
@@ -464,8 +466,9 @@ export default function VoiceConversation({ currentUser }) {
               gap: '6px',
               padding: '12px 18px',
               borderRadius: '16px',
-              background: 'rgba(30, 41, 59, 0.7)',
-              border: '1px solid rgba(255, 255, 255, 0.08)'
+              background: 'var(--bg-bubble-ai)',
+              border: '1px solid var(--border-bubble-ai)',
+              boxShadow: 'var(--shadow-card)'
             }}>
               <span className="typing-dot" style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#818cf8', animation: 'typing 1.4s infinite ease-in-out' }}></span>
               <span className="typing-dot" style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#818cf8', animation: 'typing 1.4s infinite ease-in-out 0.2s' }}></span>
@@ -509,12 +512,12 @@ export default function VoiceConversation({ currentUser }) {
               flexShrink: 0
             }}
             onMouseEnter={e => {
-              e.currentTarget.style.color = '#ffffff';
-              e.currentTarget.style.background = 'rgba(255, 255, 255, 0.08)';
+              e.currentTarget.style.color = 'var(--text-main)';
+              e.currentTarget.style.background = 'var(--bg-card-hover)';
             }}
             onMouseLeave={e => {
               e.currentTarget.style.color = 'var(--text-muted)';
-              e.currentTarget.style.background = 'rgba(255, 255, 255, 0.04)';
+              e.currentTarget.style.background = 'var(--bg-subtle)';
             }}
           >
             "{prompt}"
@@ -531,10 +534,10 @@ export default function VoiceConversation({ currentUser }) {
           gap: '10px',
           padding: '8px 12px 8px 18px',
           borderRadius: '24px',
-          background: 'rgba(15, 23, 42, 0.95)',
+          background: 'var(--bg-dock)',
           backdropFilter: 'blur(16px)',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
-          boxShadow: '0 8px 30px rgba(0, 0, 0, 0.4)'
+          border: '1px solid var(--border-glass)',
+          boxShadow: 'var(--shadow-card)'
         }}
       >
         <input
@@ -548,7 +551,7 @@ export default function VoiceConversation({ currentUser }) {
             background: 'transparent',
             border: 'none',
             outline: 'none',
-            color: '#ffffff',
+            color: 'var(--text-main)',
             fontSize: '0.96rem',
             fontFamily: 'inherit',
             padding: '8px 0'
@@ -560,15 +563,15 @@ export default function VoiceConversation({ currentUser }) {
           type="button"
           onClick={toggleListening}
           style={{
-            background: status === 'listening' ? '#ef4444' : 'rgba(255, 255, 255, 0.08)',
-            border: 'none',
+            background: status === 'listening' ? '#ef4444' : 'var(--bg-subtle)',
+            border: '1px solid var(--border-glass)',
             borderRadius: '50%',
             width: '42px',
             height: '42px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#ffffff',
+            color: status === 'listening' ? '#ffffff' : 'var(--text-main)',
             cursor: 'pointer',
             transition: 'all 0.2s',
             boxShadow: status === 'listening' ? '0 0 16px rgba(239, 68, 68, 0.8)' : 'none'

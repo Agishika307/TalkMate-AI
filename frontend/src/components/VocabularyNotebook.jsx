@@ -12,7 +12,9 @@ export default function VocabularyNotebook({ currentUser }) {
   const [toast, setToast] = useState(null); // { type: 'success' | 'warning' | 'info' | 'error', text: '' }
 
   useEffect(() => {
-    getVocabularyNotebook(currentUser?.id).then(setSavedWords);
+    getVocabularyNotebook(currentUser?.id).then((words) => {
+      setSavedWords(Array.isArray(words) ? words : []);
+    });
   }, [currentUser]);
 
   // Auto-dismiss toast
@@ -45,13 +47,13 @@ export default function VocabularyNotebook({ currentUser }) {
     const wordToSave = (analyzedWord.word || '').trim();
     if (!wordToSave) return;
 
-    // 1. Case-insensitive & trimmed duplicate check against local notebook
+    // 1. Strict Case-insensitive & trimmed duplicate check against saved words
     const alreadyExists = savedWords.some(
       (w) => w.word && w.word.trim().toLowerCase() === wordToSave.toLowerCase()
     );
 
     if (alreadyExists) {
-      setToast({ type: 'warning', text: 'This word is already saved in your notebook.' });
+      setToast({ type: 'warning', text: 'This word is already in your vocabulary.' });
       return;
     }
 
@@ -76,10 +78,15 @@ export default function VocabularyNotebook({ currentUser }) {
         newEntry,
         ...prev.filter((w) => w.word?.trim().toLowerCase() !== wordToSave.toLowerCase())
       ]);
-      setToast({ type: 'success', text: `"${wordToSave}" saved to your notebook!` });
+      setToast({ type: 'success', text: `"${wordToSave}" saved to your vocabulary!` });
     } catch (err) {
-      if (err.status === 409 || err.message?.includes('already saved') || err.data?.error?.includes('already saved')) {
-        setToast({ type: 'warning', text: 'This word is already saved in your notebook.' });
+      if (
+        err.status === 409 ||
+        err.message?.includes('already in your vocabulary') ||
+        err.message?.includes('already saved') ||
+        err.data?.error?.includes('already')
+      ) {
+        setToast({ type: 'warning', text: 'This word is already in your vocabulary.' });
       } else {
         setToast({ type: 'error', text: err.message || 'Failed to save word.' });
       }
@@ -89,7 +96,7 @@ export default function VocabularyNotebook({ currentUser }) {
   };
 
   const handleDeleteWord = async (wordId, wordName) => {
-    const confirmed = window.confirm(`Are you sure you want to delete "${wordName}" from your notebook?`);
+    const confirmed = window.confirm(`Are you sure you want to delete "${wordName}" from your vocabulary?`);
     if (!confirmed) return;
 
     setDeletingId(wordId);
@@ -97,11 +104,13 @@ export default function VocabularyNotebook({ currentUser }) {
       // Optimistic immediate UI removal
       setSavedWords((prev) => prev.filter((w) => w.id !== wordId));
       await deleteVocabularyWord(wordId, currentUser?.id);
-      setToast({ type: 'info', text: `"${wordName}" deleted from your notebook.` });
+      setToast({ type: 'info', text: `"${wordName}" has been removed from your vocabulary.` });
     } catch (err) {
       console.error('Delete word error:', err);
       // Re-fetch to synchronize state if backend fails
-      getVocabularyNotebook(currentUser?.id).then(setSavedWords);
+      getVocabularyNotebook(currentUser?.id).then((words) => {
+        setSavedWords(Array.isArray(words) ? words : []);
+      });
       setToast({ type: 'error', text: 'Failed to delete word. Please try again.' });
     } finally {
       setDeletingId(null);
@@ -126,11 +135,11 @@ export default function VocabularyNotebook({ currentUser }) {
     <div style={{ maxWidth: '960px', margin: '0 auto', padding: '0 20px 40px' }}>
       {/* Header */}
       <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-        <h2 style={{ fontSize: '2rem', fontWeight: 800 }}>
+        <h2 style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '8px' }}>
           Smart Vocabulary <span className="gradient-text">Notebook & Hindi Helper</span>
         </h2>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>
-          Deepen your spoken English with contextual meanings, Hindi translations, and active recall
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', maxWidth: '640px', margin: '0 auto' }}>
+          Deepen your spoken English with contextual definitions, Hindi translations, and active recall
         </p>
       </div>
 
@@ -144,28 +153,28 @@ export default function VocabularyNotebook({ currentUser }) {
           display: 'flex',
           alignItems: 'center',
           gap: '10px',
-          fontSize: '0.9rem',
+          fontSize: '0.92rem',
           fontWeight: 600,
           background: toast.type === 'warning'
-            ? 'rgba(245, 158, 11, 0.15)'
+            ? 'var(--badge-hindi-bg)'
             : (toast.type === 'error'
-              ? 'rgba(239, 68, 68, 0.15)'
-              : 'rgba(16, 185, 129, 0.15)'),
+              ? 'rgba(239, 68, 68, 0.12)'
+              : 'rgba(16, 185, 129, 0.12)'),
           border: toast.type === 'warning'
-            ? '1px solid rgba(245, 158, 11, 0.35)'
+            ? '1px solid var(--badge-hindi-border)'
             : (toast.type === 'error'
               ? '1px solid rgba(239, 68, 68, 0.35)'
               : '1px solid rgba(16, 185, 129, 0.35)'),
           color: toast.type === 'warning'
-            ? '#fbbf24'
-            : (toast.type === 'error' ? '#f87171' : '#34d399'),
-          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.25)',
+            ? 'var(--badge-hindi-text)'
+            : (toast.type === 'error' ? 'var(--accent-rose)' : 'var(--accent-emerald)'),
+          boxShadow: 'var(--shadow-card)',
           animation: 'fadeIn 0.25s ease-in-out'
         }}>
           {toast.type === 'warning' || toast.type === 'error' ? (
-            <AlertCircle size={18} />
+            <AlertCircle size={18} style={{ flexShrink: 0 }} />
           ) : (
-            <CheckCircle2 size={18} />
+            <CheckCircle2 size={18} style={{ flexShrink: 0 }} />
           )}
           <span style={{ flex: 1 }}>{toast.text}</span>
           <button
@@ -175,8 +184,9 @@ export default function VocabularyNotebook({ currentUser }) {
               border: 'none',
               color: 'inherit',
               cursor: 'pointer',
-              fontSize: '0.85rem',
-              padding: '0 4px'
+              fontSize: '0.9rem',
+              padding: '0 4px',
+              lineHeight: 1
             }}
           >
             ✕
@@ -192,26 +202,28 @@ export default function VocabularyNotebook({ currentUser }) {
           display: 'flex',
           alignItems: 'center',
           gap: '12px',
-          padding: '10px 16px',
+          padding: '8px 14px',
           maxWidth: '640px',
           margin: '0 auto 28px',
-          background: 'rgba(15, 23, 42, 0.9)'
+          background: 'var(--bg-card)',
+          border: '1px solid var(--border-glass)'
         }}
       >
-        <Search size={18} color="var(--text-subtle)" />
+        <Search size={18} color="var(--text-subtle)" style={{ flexShrink: 0 }} />
         <input
           type="text"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          placeholder="Look up any word (e.g. Articulate, Empathy, Pragmatic, Pessimist)..."
+          placeholder="Look up any word (e.g. Articulate, Empathy, Pragmatic, Resilient)..."
           style={{
             flex: 1,
             background: 'transparent',
             border: 'none',
             outline: 'none',
-            color: '#ffffff',
+            color: 'var(--text-main)',
             fontSize: '0.95rem',
-            fontFamily: 'inherit'
+            fontFamily: 'inherit',
+            padding: '6px 0'
           }}
         />
         <button
@@ -234,7 +246,7 @@ export default function VocabularyNotebook({ currentUser }) {
           margin: '0 auto 32px',
           color: 'var(--text-muted)'
         }}>
-          <Sparkles size={24} className="spin" style={{ animation: 'spin 1.5s linear infinite', color: 'var(--accent-primary)', marginBottom: '8px' }} />
+          <Sparkles size={24} style={{ color: 'var(--accent-primary)', marginBottom: '8px' }} />
           <p style={{ margin: 0, fontSize: '0.9rem' }}>Looking up definitions, phonetic pronunciation, and Hindi meanings...</p>
         </div>
       )}
@@ -245,11 +257,11 @@ export default function VocabularyNotebook({ currentUser }) {
           padding: '24px 30px',
           marginBottom: '32px',
           borderLeft: '4px solid var(--accent-cyan)',
-          background: 'rgba(17, 24, 39, 0.85)'
+          background: 'var(--bg-card)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-              <h3 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0 }}>
+              <h3 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
                 {analyzedWord.word}
               </h3>
               {analyzedWord.partOfSpeech && (
@@ -257,9 +269,9 @@ export default function VocabularyNotebook({ currentUser }) {
                   fontSize: '0.74rem',
                   padding: '2px 8px',
                   borderRadius: '999px',
-                  background: 'rgba(99, 102, 241, 0.2)',
-                  color: '#a5b4fc',
-                  fontWeight: 600,
+                  background: 'rgba(99, 102, 241, 0.15)',
+                  color: 'var(--accent-primary)',
+                  fontWeight: 700,
                   textTransform: 'uppercase',
                   letterSpacing: '0.5px'
                 }}>
@@ -267,15 +279,15 @@ export default function VocabularyNotebook({ currentUser }) {
                 </span>
               )}
               {analyzedWord.pronunciation && (
-                <span style={{ fontSize: '0.88rem', color: 'var(--accent-cyan)', fontStyle: 'italic' }}>
+                <span style={{ fontSize: '0.9rem', color: 'var(--accent-cyan)', fontStyle: 'italic', fontWeight: 500 }}>
                   {analyzedWord.pronunciation}
                 </span>
               )}
               <button
                 onClick={() => playPronunciation(analyzedWord.word)}
                 style={{
-                  background: 'rgba(255, 255, 255, 0.08)',
-                  border: 'none',
+                  background: 'var(--bg-subtle)',
+                  border: '1px solid var(--border-glass)',
                   borderRadius: '50%',
                   width: '32px',
                   height: '32px',
@@ -283,7 +295,7 @@ export default function VocabularyNotebook({ currentUser }) {
                   alignItems: 'center',
                   justifyContent: 'center',
                   cursor: 'pointer',
-                  color: '#ffffff'
+                  color: 'var(--text-main)'
                 }}
                 title="Hear Pronunciation"
               >
@@ -305,7 +317,7 @@ export default function VocabularyNotebook({ currentUser }) {
           {/* Did you mean banner if typo was corrected */}
           {analyzedWord.didYouMean && (
             <div style={{
-              fontSize: '0.84rem',
+              fontSize: '0.85rem',
               color: 'var(--accent-cyan)',
               marginBottom: '12px',
               fontWeight: 600
@@ -322,9 +334,9 @@ export default function VocabularyNotebook({ currentUser }) {
               gap: '6px',
               padding: '6px 14px',
               borderRadius: '8px',
-              background: 'rgba(245, 158, 11, 0.12)',
-              border: '1px solid rgba(245, 158, 11, 0.25)',
-              color: '#fbbf24',
+              background: 'var(--badge-hindi-bg)',
+              border: '1px solid var(--badge-hindi-border)',
+              color: 'var(--badge-hindi-text)',
               fontSize: '0.94rem',
               fontWeight: 700,
               marginBottom: '16px'
@@ -334,7 +346,7 @@ export default function VocabularyNotebook({ currentUser }) {
             </div>
           )}
 
-          {/* Structured Multiple Meanings */}
+          {/* Structured Meanings */}
           {analyzedWord.meanings && analyzedWord.meanings.length > 1 ? (
             <div style={{ marginBottom: '16px' }}>
               <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-subtle)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px' }}>
@@ -345,11 +357,11 @@ export default function VocabularyNotebook({ currentUser }) {
                   <div key={idx} style={{
                     padding: '10px 14px',
                     borderRadius: '8px',
-                    background: 'rgba(255, 255, 255, 0.02)',
-                    border: '1px solid rgba(255, 255, 255, 0.05)'
+                    background: 'var(--bg-subtle)',
+                    border: '1px solid var(--border-glass)'
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#818cf8', textTransform: 'uppercase', background: 'rgba(99, 102, 241, 0.15)', padding: '1px 6px', borderRadius: '4px' }}>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-primary)', textTransform: 'uppercase', background: 'rgba(99, 102, 241, 0.12)', padding: '1px 6px', borderRadius: '4px' }}>
                         {m.partOfSpeech || 'Def'}
                       </span>
                       <span style={{ fontSize: '0.92rem', color: 'var(--text-main)', lineHeight: 1.5 }}>
@@ -357,7 +369,7 @@ export default function VocabularyNotebook({ currentUser }) {
                       </span>
                     </div>
                     {m.example && (
-                      <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', fontStyle: 'italic', paddingLeft: '8px', borderLeft: '2px solid rgba(99, 102, 241, 0.3)' }}>
+                      <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', fontStyle: 'italic', paddingLeft: '8px', borderLeft: '2px solid rgba(99, 102, 241, 0.4)' }}>
                         "{m.example}"
                       </div>
                     )}
@@ -374,12 +386,12 @@ export default function VocabularyNotebook({ currentUser }) {
           {/* Example Sentence */}
           {analyzedWord.exampleSentence && (!analyzedWord.meanings || analyzedWord.meanings.length <= 1) && (
             <div style={{
-              background: 'rgba(255, 255, 255, 0.03)',
+              background: 'var(--bg-subtle)',
               padding: '12px 16px',
               borderRadius: '10px',
-              fontSize: '0.88rem',
+              fontSize: '0.9rem',
               color: 'var(--text-muted)',
-              borderLeft: '2px solid var(--accent-primary)',
+              borderLeft: '3px solid var(--accent-primary)',
               marginBottom: '16px',
               fontStyle: 'italic'
             }}>
@@ -399,8 +411,9 @@ export default function VocabularyNotebook({ currentUser }) {
                       fontSize: '0.78rem',
                       padding: '3px 10px',
                       borderRadius: '6px',
-                      background: 'rgba(99, 102, 241, 0.1)',
-                      color: '#818cf8'
+                      background: 'rgba(99, 102, 241, 0.12)',
+                      color: 'var(--accent-primary)',
+                      fontWeight: 600
                     }}
                   >
                     {s}
@@ -419,8 +432,9 @@ export default function VocabularyNotebook({ currentUser }) {
                       fontSize: '0.78rem',
                       padding: '3px 10px',
                       borderRadius: '6px',
-                      background: 'rgba(239, 68, 68, 0.1)',
-                      color: '#f87171'
+                      background: 'rgba(244, 63, 94, 0.12)',
+                      color: 'var(--accent-rose)',
+                      fontWeight: 600
                     }}
                   >
                     {a}
@@ -432,26 +446,26 @@ export default function VocabularyNotebook({ currentUser }) {
         </div>
       )}
 
-      {/* Saved Notebook List */}
+      {/* Saved Notebook Section */}
       <div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px' }}>
-          <h3 style={{ fontSize: '1.25rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 style={{ fontSize: '1.25rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-main)', margin: 0 }}>
             <BookOpen size={20} color="var(--accent-primary)" />
-            <span>My Word Notebook ({savedWords.length})</span>
+            <span>My Word Collection ({savedWords.length})</span>
           </h3>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-            Stored in PostgreSQL DB
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-subtle)' }}>
+            Saved in Vocabulary Database
           </span>
         </div>
 
         {savedWords.length === 0 ? (
-          <div className="glass-panel" style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-muted)' }}>
-            <BookOpen size={36} color="var(--text-subtle)" style={{ marginBottom: '12px', opacity: 0.6 }} />
-            <h4 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#ffffff', marginBottom: '6px' }}>
+          <div className="glass-panel" style={{ textAlign: 'center', padding: '48px 24px', color: 'var(--text-muted)' }}>
+            <BookOpen size={40} color="var(--accent-primary)" style={{ marginBottom: '14px', opacity: 0.8 }} />
+            <h4 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '8px' }}>
               No saved words yet
             </h4>
-            <p style={{ fontSize: '0.88rem', color: 'var(--text-subtle)', maxWidth: '420px', margin: '0 auto' }}>
-              Search any English word above and click "Save to Notebook" to build your personal vocabulary list in PostgreSQL!
+            <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', maxWidth: '440px', margin: '0 auto', lineHeight: 1.6 }}>
+              Search any English word above and click "Save to Notebook" to build your personal vocabulary collection!
             </p>
           </div>
         ) : (
@@ -461,20 +475,24 @@ export default function VocabularyNotebook({ currentUser }) {
                 key={w.id}
                 className="glass-panel glass-panel-interactive"
                 style={{
-                  padding: '18px',
+                  padding: '20px',
                   display: 'flex',
                   flexDirection: 'column',
-                  justifyContent: 'space-between'
+                  justifyContent: 'space-between',
+                  borderRadius: '16px',
+                  border: '1px solid var(--border-glass)'
                 }}
               >
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <h4 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>{w.word}</h4>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                    <h4 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0, color: 'var(--text-main)' }}>
+                      {w.word}
+                    </h4>
                     <button
                       onClick={() => toggleMastery(w.id)}
                       style={{
                         border: 'none',
-                        background: w.mastered ? 'rgba(16, 185, 129, 0.15)' : 'rgba(255, 255, 255, 0.05)',
+                        background: w.mastered ? 'rgba(16, 185, 129, 0.15)' : 'var(--bg-subtle)',
                         color: w.mastered ? 'var(--accent-emerald)' : 'var(--text-subtle)',
                         padding: '4px 10px',
                         borderRadius: '999px',
@@ -492,23 +510,36 @@ export default function VocabularyNotebook({ currentUser }) {
                   </div>
 
                   {w.hindiTranslation && (
-                    <div style={{ fontSize: '0.82rem', color: '#fbbf24', marginBottom: '8px', fontWeight: 600 }}>
-                      🇮🇳 {w.hindiTranslation}
+                    <div style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      padding: '3px 8px',
+                      borderRadius: '6px',
+                      fontSize: '0.82rem',
+                      background: 'var(--badge-hindi-bg)',
+                      border: '1px solid var(--badge-hindi-border)',
+                      color: 'var(--badge-hindi-text)',
+                      marginBottom: '10px',
+                      fontWeight: 700
+                    }}>
+                      <span>🇮🇳</span>
+                      <span>{w.hindiTranslation}</span>
                     </div>
                   )}
 
-                  <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', lineHeight: 1.5, margin: '0 0 10px' }}>
+                  <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', lineHeight: 1.5, margin: '0 0 10px' }}>
                     {w.meaning}
                   </p>
 
                   {w.exampleSentence && (
                     <div style={{
-                      fontSize: '0.78rem',
+                      fontSize: '0.8rem',
                       color: 'var(--text-subtle)',
                       fontStyle: 'italic',
                       marginBottom: '10px',
-                      borderLeft: '2px solid rgba(99, 102, 241, 0.4)',
-                      paddingLeft: '6px'
+                      borderLeft: '2px solid var(--accent-primary)',
+                      paddingLeft: '8px'
                     }}>
                       "{w.exampleSentence}"
                     </div>
@@ -518,8 +549,8 @@ export default function VocabularyNotebook({ currentUser }) {
                 {/* Card Action Footer: Delete & Pronounce */}
                 <div style={{
                   marginTop: '14px',
-                  paddingTop: '10px',
-                  borderTop: '1px solid rgba(255, 255, 255, 0.06)',
+                  paddingTop: '12px',
+                  borderTop: '1px solid var(--border-glass)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between'
@@ -530,18 +561,18 @@ export default function VocabularyNotebook({ currentUser }) {
                     style={{
                       background: 'rgba(239, 68, 68, 0.08)',
                       border: '1px solid rgba(239, 68, 68, 0.25)',
-                      color: '#f87171',
+                      color: 'var(--accent-rose)',
                       cursor: deletingId === w.id ? 'not-allowed' : 'pointer',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '4px',
-                      fontSize: '0.74rem',
+                      gap: '5px',
+                      fontSize: '0.78rem',
                       fontWeight: 600,
-                      padding: '4px 10px',
+                      padding: '5px 10px',
                       borderRadius: '8px',
                       transition: 'all 0.2s',
                     }}
-                    title={`Delete "${w.word}" from notebook`}
+                    title={`Delete "${w.word}" from your vocabulary`}
                   >
                     <Trash2 size={13} />
                     <span>{deletingId === w.id ? 'Deleting...' : 'Delete'}</span>
@@ -556,11 +587,12 @@ export default function VocabularyNotebook({ currentUser }) {
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '4px',
-                      fontSize: '0.78rem'
+                      gap: '5px',
+                      fontSize: '0.8rem',
+                      fontWeight: 500
                     }}
                   >
-                    <Volume2 size={14} />
+                    <Volume2 size={15} />
                     <span>Listen</span>
                   </button>
                 </div>

@@ -69,7 +69,7 @@ export default function ProgressDashboard({ currentUser }) {
                   <Icon size={18} color={s.color} />
                 </div>
               </div>
-              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#ffffff', marginBottom: '4px' }}>
+              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '4px' }}>
                 {s.val}
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-subtle)' }}>
@@ -170,7 +170,7 @@ export default function ProgressDashboard({ currentUser }) {
                       {u.rank}
                     </div>
                     <div>
-                      <div style={{ fontSize: '0.9rem', fontWeight: 600, color: '#ffffff' }}>
+                      <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-main)' }}>
                         {u.name} {u.name === currentUser?.name && '(You)'}
                       </div>
                       <div style={{ fontSize: '0.72rem', color: 'var(--text-subtle)' }}>

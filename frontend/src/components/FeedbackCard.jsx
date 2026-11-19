@@ -9,7 +9,8 @@ export default function FeedbackCard({ feedback, scores }) {
       marginTop: '12px',
       padding: '16px 20px',
       borderLeft: '4px solid var(--accent-emerald)',
-      background: 'rgba(16, 24, 39, 0.85)'
+      background: 'var(--bg-card)',
+      boxShadow: 'var(--shadow-card)'
     }}>
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
@@ -23,13 +24,13 @@ export default function FeedbackCard({ feedback, scores }) {
         {/* Scores Pills */}
         {scores && (
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, padding: '3px 8px', borderRadius: '6px', background: 'rgba(99, 102, 241, 0.15)', color: '#818cf8' }}>
+            <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '3px 8px', borderRadius: '6px', background: 'rgba(99, 102, 241, 0.12)', color: 'var(--accent-primary)' }}>
               Grammar: {scores.grammar || 8.5}/10
             </span>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, padding: '3px 8px', borderRadius: '6px', background: 'rgba(6, 182, 212, 0.15)', color: '#22d3ee' }}>
+            <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '3px 8px', borderRadius: '6px', background: 'rgba(6, 182, 212, 0.12)', color: 'var(--accent-cyan)' }}>
               Fluency: {scores.fluency || 8.0}/10
             </span>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, padding: '3px 8px', borderRadius: '6px', background: 'rgba(16, 185, 129, 0.15)', color: '#34d399' }}>
+            <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '3px 8px', borderRadius: '6px', background: 'rgba(16, 185, 129, 0.12)', color: 'var(--accent-emerald)' }}>
               Vocab: {scores.vocabulary || 8.2}/10
             </span>
           </div>

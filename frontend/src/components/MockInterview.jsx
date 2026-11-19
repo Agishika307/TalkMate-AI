@@ -151,16 +151,16 @@ export default function MockInterview() {
                 width: '100%',
                 padding: '12px 16px',
                 borderRadius: '10px',
-                background: 'rgba(255, 255, 255, 0.05)',
-                border: '1px solid var(--border-glass)',
-                color: '#ffffff',
+                background: 'var(--bg-input)',
+                border: '1px solid var(--border-input)',
+                color: 'var(--text-main)',
                 fontSize: '0.95rem',
                 outline: 'none',
                 cursor: 'pointer'
               }}
             >
               {roles.map(r => (
-                <option key={r} value={r} style={{ background: '#111827', color: '#fff' }}>{r}</option>
+                <option key={r} value={r} style={{ background: 'var(--bg-card)', color: 'var(--text-main)' }}>{r}</option>
               ))}
             </select>
           </div>
@@ -330,14 +330,15 @@ export default function MockInterview() {
                 style={{
                   padding: '16px 20px',
                   borderRadius: '14px',
-                  background: h.role === 'ai' ? 'rgba(99, 102, 241, 0.08)' : 'rgba(255, 255, 255, 0.05)',
-                  border: h.role === 'ai' ? '1px solid rgba(99, 102, 241, 0.2)' : '1px solid var(--border-glass)'
+                  background: h.role === 'ai' ? 'var(--bg-subtle)' : 'var(--bg-card)',
+                  border: h.role === 'ai' ? '1px solid var(--border-focus)' : '1px solid var(--border-glass)',
+                  boxShadow: 'var(--shadow-card)'
                 }}
               >
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: h.role === 'ai' ? 'var(--accent-cyan)' : 'var(--text-muted)', marginBottom: '6px' }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: h.role === 'ai' ? 'var(--accent-primary)' : 'var(--text-muted)', marginBottom: '6px' }}>
                   {h.role === 'ai' ? `Interviewer (${selectedRole})` : 'Your Answer'}
                 </div>
-                <div style={{ fontSize: '0.94rem', color: '#ffffff', lineHeight: 1.6 }}>
+                <div style={{ fontSize: '0.94rem', color: 'var(--text-main)', lineHeight: 1.6 }}>
                   {h.content}
                 </div>
               </div>
@@ -362,9 +363,9 @@ export default function MockInterview() {
                 flex: 1,
                 padding: '12px 16px',
                 borderRadius: '12px',
-                background: 'rgba(255, 255, 255, 0.05)',
-                border: '1px solid var(--border-glass)',
-                color: '#ffffff',
+                background: 'var(--bg-input)',
+                border: '1px solid var(--border-input)',
+                color: 'var(--text-main)',
                 fontSize: '0.92rem',
                 outline: 'none',
                 resize: 'none',
@@ -378,9 +379,9 @@ export default function MockInterview() {
                   width: '44px',
                   height: '44px',
                   borderRadius: '10px',
-                  border: 'none',
-                  background: isListening ? '#ef4444' : 'rgba(255, 255, 255, 0.08)',
-                  color: '#ffffff',
+                  border: '1px solid var(--border-glass)',
+                  background: isListening ? '#ef4444' : 'var(--bg-subtle)',
+                  color: isListening ? '#ffffff' : 'var(--text-main)',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',

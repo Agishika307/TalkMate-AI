@@ -3,8 +3,25 @@
   --bg-secondary: #111827;
   --bg-card: rgba(17, 24, 39, 0.7);
   --bg-card-hover: rgba(31, 41, 55, 0.8);
+  --bg-subtle: rgba(255, 255, 255, 0.03);
   --border-glass: rgba(255, 255, 255, 0.08);
+  --border-subtle: rgba(255, 255, 255, 0.06);
   --border-focus: rgba(99, 102, 241, 0.5);
+
+  --bg-input: rgba(15, 23, 42, 0.6);
+  --border-input: rgba(255, 255, 255, 0.12);
+  --text-input: #f8fafc;
+  --text-placeholder: #64748b;
+
+  --bg-dock: rgba(15, 23, 42, 0.95);
+  --bg-chat: rgba(15, 23, 42, 0.5);
+  --bg-bubble-ai: rgba(30, 41, 59, 0.85);
+  --border-bubble-ai: rgba(255, 255, 255, 0.08);
+  --text-bubble-ai: #f8fafc;
+
+  --badge-hindi-bg: rgba(245, 158, 11, 0.12);
+  --badge-hindi-border: rgba(245, 158, 11, 0.25);
+  --badge-hindi-text: #fbbf24;
 
   --accent-primary: #6366f1;
   --accent-primary-hover: #4f46e5;
@@ -24,8 +41,8 @@
   --shadow-emerald: 0 0 25px -5px rgba(16, 185, 129, 0.3);
   --shadow-card: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
 
-  --font-heading: 'Outfit', sans-serif;
-  --font-body: 'Plus Jakarta Sans', sans-serif;
+  --font-heading: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 * {
@@ -46,12 +63,14 @@ body {
     radial-gradient(at 85% 85%, rgba(6, 182, 212, 0.1) 0px, transparent 40%),
     radial-gradient(at 50% 50%, rgba(168, 85, 247, 0.05) 0px, transparent 60%);
   background-attachment: fixed;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-heading);
   font-weight: 700;
   letter-spacing: -0.02em;
+  color: var(--text-main);
 }
 
 /* Glassmorphism Classes */
@@ -67,9 +86,9 @@ h1, h2, h3, h4, h5, h6 {
 
 .glass-panel-interactive:hover {
   background: var(--bg-card-hover);
-  border-color: rgba(255, 255, 255, 0.15);
+  border-color: rgba(99, 102, 241, 0.25);
   transform: translateY(-2px);
-  box-shadow: 0 12px 40px -10px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 12px 40px -10px rgba(0, 0, 0, 0.25);
 }
 
 /* Gradients & Text */
@@ -88,7 +107,7 @@ h1, h2, h3, h4, h5, h6 {
 /* Button styles */
 .btn-primary {
   background: var(--accent-gradient);
-  color: #ffffff;
+  color: #ffffff !important;
   border: none;
   border-radius: 12px;
   padding: 10px 22px;
@@ -120,6 +139,7 @@ h1, h2, h3, h4, h5, h6 {
   padding: 10px 20px;
   font-weight: 600;
   font-size: 0.95rem;
+  font-family: var(--font-heading);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -129,7 +149,18 @@ h1, h2, h3, h4, h5, h6 {
 
 .btn-secondary:hover {
   background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+/* Form Elements Consistency */
+input, textarea, select {
+  font-family: inherit;
+  color: var(--text-main);
+}
+
+input::placeholder, textarea::placeholder {
+  color: var(--text-placeholder);
+  opacity: 1;
 }
 
 /* Pulsing Badge */
@@ -179,14 +210,73 @@ h1, h2, h3, h4, h5, h6 {
 .light-theme {
   --bg-primary: #f8fafc;
   --bg-secondary: #ffffff;
-  --bg-card: rgba(255, 255, 255, 0.95);
-  --bg-card-hover: rgba(241, 245, 249, 0.95);
-  --border-glass: rgba(0, 0, 0, 0.1);
+  --bg-card: #ffffff;
+  --bg-card-hover: #f8fafc;
+  --bg-subtle: #f1f5f9;
+  --border-glass: rgba(0, 0, 0, 0.08);
+  --border-subtle: rgba(0, 0, 0, 0.06);
   --border-focus: rgba(99, 102, 241, 0.6);
+
+  --bg-input: #ffffff;
+  --border-input: #cbd5e1;
+  --text-input: #0f172a;
+  --text-placeholder: #94a3b8;
+
+  --bg-dock: rgba(255, 255, 255, 0.95);
+  --bg-chat: #f8fafc;
+  --bg-bubble-ai: #ffffff;
+  --border-bubble-ai: #e2e8f0;
+  --text-bubble-ai: #0f172a;
+
+  --badge-hindi-bg: #fef3c7;
+  --badge-hindi-border: #fde68a;
+  --badge-hindi-text: #b45309;
+
   --text-main: #0f172a;
-  --text-muted: #475569;
+  --text-muted: #334155;
   --text-subtle: #64748b;
-  --shadow-card: 0 10px 30px -5px rgba(0, 0, 0, 0.1);
+
+  --shadow-glow: 0 0 25px -5px rgba(99, 102, 241, 0.2);
+  --shadow-card: 0 4px 20px -2px rgba(0, 0, 0, 0.06), 0 2px 6px -1px rgba(0, 0, 0, 0.04);
+}
+
+[data-theme="light"] body,
+.light-theme body {
+  background-color: var(--bg-primary);
+  color: var(--text-main);
+  background-image: 
+    radial-gradient(at 15% 15%, rgba(99, 102, 241, 0.06) 0px, transparent 40%),
+    radial-gradient(at 85% 85%, rgba(6, 182, 212, 0.05) 0px, transparent 40%),
+    radial-gradient(at 50% 50%, rgba(168, 85, 247, 0.03) 0px, transparent 60%);
+}
+
+[data-theme="light"] .btn-secondary,
+.light-theme .btn-secondary {
+  background: #ffffff;
+  color: var(--text-main);
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+[data-theme="light"] .btn-secondary:hover,
+.light-theme .btn-secondary:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+[data-theme="light"] ::-webkit-scrollbar-track,
+.light-theme ::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+[data-theme="light"] ::-webkit-scrollbar-thumb,
+.light-theme ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+}
+
+[data-theme="light"] ::-webkit-scrollbar-thumb:hover,
+.light-theme ::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
 }
 
 /* Google Sign-In Button (Dark & Light Mode Responsive) */
@@ -240,4 +330,3 @@ h1, h2, h3, h4, h5, h6 {
   color: #202124;
   box-shadow: 0 2px 6px rgba(60, 64, 67, 0.2);
 }
-

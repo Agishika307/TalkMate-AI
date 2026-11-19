@@ -218,7 +218,7 @@ export default function App() {
                 padding: '6px 12px',
                 borderRadius: '8px',
                 border: '1px solid var(--border-glass)',
-                background: 'rgba(255, 255, 255, 0.04)',
+                background: 'var(--bg-subtle)',
                 color: 'var(--text-muted)',
                 fontSize: '0.8rem',
                 fontWeight: 600,
@@ -234,7 +234,7 @@ export default function App() {
               onClick={toggleTheme}
               title={theme === 'dark' ? "Switch to Light Mode" : "Switch to Dark Mode"}
               style={{
-                background: 'rgba(255, 255, 255, 0.05)',
+                background: 'var(--bg-subtle)',
                 border: '1px solid var(--border-glass)',
                 borderRadius: '8px',
                 padding: '7px',
