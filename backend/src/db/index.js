@@ -1,6 +1,12 @@
 import 'dotenv/config';
 import pg from 'pg';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
 const { Pool } = pg;
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 let pool = null;
 let initPromise = null;
@@ -156,6 +162,102 @@ async function createTables(client) {
     ALTER TABLE daily_progress ADD COLUMN IF NOT EXISTS minutes_practiced INTEGER DEFAULT 0;
     ALTER TABLE daily_progress ADD COLUMN IF NOT EXISTS messages_sent INTEGER DEFAULT 0;
     ALTER TABLE daily_progress ADD COLUMN IF NOT EXISTS xp_earned INTEGER DEFAULT 0;
+
+    CREATE TABLE IF NOT EXISTS vocabulary_library (
+      id                 TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+      word               TEXT NOT NULL,
+      hindi_meaning      TEXT NOT NULL,
+      roman_meaning      TEXT,
+      english_definition TEXT NOT NULL,
+      part_of_speech     TEXT DEFAULT 'noun',
+      synonyms           TEXT[] DEFAULT '{}',
+      antonyms           TEXT[] DEFAULT '{}',
+      example_sentence   TEXT,
+      example_hindi      TEXT,
+      difficulty         TEXT DEFAULT 'Intermediate',
+      category           TEXT DEFAULT 'Daily Use',
+      pronunciation      TEXT,
+      created_at         TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_vocab_lib_lower_word ON vocabulary_library (LOWER(TRIM(word)));
+    CREATE INDEX IF NOT EXISTS idx_vocab_lib_category ON vocabulary_library (category);
+    CREATE INDEX IF NOT EXISTS idx_vocab_lib_difficulty ON vocabulary_library (difficulty);
   `);
   console.log('Tables ready');
+
+  // Seed vocabulary library in batches asynchronously so startup stays fast
+  seedVocabularyLibrary(client).catch((err) => {
+    console.warn('[DB] Vocabulary library batch seed warning:', err.message);
+  });
+}
+
+async function seedVocabularyLibrary(client) {
+  const datasetPath = path.join(__dirname, '..', 'data', 'vocabularyDataset.json');
+  if (!fs.existsSync(datasetPath)) {
+    return;
+  }
+
+  let dataset = [];
+  try {
+    const raw = fs.readFileSync(datasetPath, 'utf-8');
+    dataset = JSON.parse(raw);
+  } catch (err) {
+    console.warn('[DB] Failed to parse vocabularyDataset.json:', err.message);
+    return;
+  }
+
+  if (!Array.isArray(dataset) || dataset.length === 0) return;
+
+  const { rows } = await client.query('SELECT COUNT(*)::int AS count FROM vocabulary_library');
+  const existingCount = rows[0]?.count || 0;
+  if (existingCount >= dataset.length) {
+    return;
+  }
+
+  const BATCH_SIZE = 150;
+  const activePool = getDb();
+  const seedClient = await activePool.connect();
+  try {
+    for (let i = 0; i < dataset.length; i += BATCH_SIZE) {
+      const batch = dataset.slice(i, i + BATCH_SIZE);
+      const values = [];
+      const placeholders = [];
+
+      batch.forEach((item, idx) => {
+        const offset = idx * 12;
+        placeholders.push(
+          `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}, $${offset + 7}, $${offset + 8}, $${offset + 9}, $${offset + 10}, $${offset + 11}, $${offset + 12})`
+        );
+        values.push(
+          (item.word || '').trim(),
+          (item.hindiMeaning || '').trim(),
+          (item.romanMeaning || '').trim(),
+          (item.englishDefinition || '').trim(),
+          (item.partOfSpeech || 'noun').trim(),
+          Array.isArray(item.synonyms) ? item.synonyms : [],
+          Array.isArray(item.antonyms) ? item.antonyms : [],
+          (item.exampleSentence || '').trim(),
+          (item.exampleHindi || '').trim(),
+          (item.difficulty || 'Intermediate').trim(),
+          (item.category || 'Daily Use').trim(),
+          (item.pronunciation || '').trim()
+        );
+      });
+
+      const queryText = `
+        INSERT INTO vocabulary_library (
+          word, hindi_meaning, roman_meaning, english_definition,
+          part_of_speech, synonyms, antonyms, example_sentence,
+          example_hindi, difficulty, category, pronunciation
+        )
+        VALUES ${placeholders.join(', ')}
+        ON CONFLICT (LOWER(TRIM(word))) DO NOTHING
+      `;
+      await seedClient.query(queryText, values);
+    }
+    console.log(`[DB] Seeded vocabulary_library with up to ${dataset.length} words.`);
+  } finally {
+    seedClient.release();
+  }
 }

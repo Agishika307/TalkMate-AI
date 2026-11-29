@@ -248,6 +248,38 @@ export async function getInterviewReport(userId) {
   }
 }
 
+export async function generateResumeInterviewQuestions({ file = null, role = 'Software Engineer', level = 'intermediate' }) {
+  const formData = new FormData();
+  formData.append('role', role);
+  formData.append('level', level);
+  if (file) {
+    formData.append('resume', file);
+  }
+
+  const token = getAuthToken();
+  const headers = {};
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE}/api/interview/resume-questions`, {
+    method: 'POST',
+    headers,
+    body: formData,
+  });
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || `Failed to generate questions (${res.status})`);
+  }
+  return await res.json();
+}
+
+export async function evaluateInterviewSessionApi({ role, level, qaList, userId = null }) {
+  return await request('/api/interview/evaluate-session', {
+    method: 'POST',
+    body: JSON.stringify({ role, level, qaList, userId }),
+  });
+}
+
 // ─── Vocabulary ───────────────────────────────────────────────────────────────
 export async function analyzeVocabularyWord(word) {
   try {
@@ -297,6 +329,54 @@ export async function deleteVocabularyWord(wordId, userId = null) {
     ? `/api/vocabulary/${encodeURIComponent(wordId)}?userId=${encodeURIComponent(userId)}`
     : `/api/vocabulary/${encodeURIComponent(wordId)}`;
   return await request(url, { method: 'DELETE' });
+}
+
+export async function getVocabularyLibrary({ search = '', category = 'All', difficulty = 'All', page = 1, limit = 24 } = {}) {
+  const params = new URLSearchParams({
+    search,
+    category,
+    difficulty,
+    page: String(page),
+    limit: String(limit),
+  });
+  return await request(`/api/vocabulary/explore?${params.toString()}`);
+}
+
+export async function getVocabularyCategories() {
+  try {
+    return await request('/api/vocabulary/categories');
+  } catch {
+    return {
+      categories: ['All', 'Daily Use', 'Education', 'Interview', 'Business', 'Technology', 'Communication', 'Commonly Confused'],
+      difficulties: ['All', 'Beginner', 'Intermediate', 'Advanced'],
+      totalWords: 0,
+    };
+  }
+}
+
+export async function getWordOfTheDay() {
+  return await request('/api/vocabulary/daily');
+}
+
+export async function explainVocabularyWord(word, level = 'intermediate') {
+  return await request('/api/vocabulary/ai/explain', {
+    method: 'POST',
+    body: JSON.stringify({ word, level }),
+  });
+}
+
+export async function compareVocabularyWords(word1, word2) {
+  return await request('/api/vocabulary/ai/compare', {
+    method: 'POST',
+    body: JSON.stringify({ word1, word2 }),
+  });
+}
+
+export async function generateVocabularyQuiz({ category = 'All', difficulty = 'All', count = 5 } = {}) {
+  return await request('/api/vocabulary/ai/quiz', {
+    method: 'POST',
+    body: JSON.stringify({ category, difficulty, count }),
+  });
 }
 
 // ─── Progress ─────────────────────────────────────────────────────────────────

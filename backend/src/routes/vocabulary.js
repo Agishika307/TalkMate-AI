@@ -1,8 +1,72 @@
 import { Router } from 'express';
-import { getUserWords, addWord, toggleMastery, deleteWord, analyzeWord } from '../services/vocabulary.js';
+import {
+  getUserWords,
+  addWord,
+  toggleMastery,
+  deleteWord,
+  analyzeWord,
+  getVocabularyLibrary,
+  getVocabularyCategories,
+  getWordOfTheDay,
+  explainWordWithAi,
+  compareWordsWithAi,
+  generateVocabQuiz,
+} from '../services/vocabulary.js';
 import { optionalAuth } from '../middleware/auth.js';
 
 const router = Router();
+
+// GET /api/vocabulary/explore?search=&category=&difficulty=&page=1&limit=24
+router.get('/explore', async (req, res, next) => {
+  try {
+    const { search, category, difficulty, page, limit } = req.query;
+    const result = await getVocabularyLibrary({ search, category, difficulty, page, limit });
+    res.json(result);
+  } catch (err) { next(err); }
+});
+
+// GET /api/vocabulary/categories
+router.get('/categories', async (req, res, next) => {
+  try {
+    const meta = await getVocabularyCategories();
+    res.json(meta);
+  } catch (err) { next(err); }
+});
+
+// GET /api/vocabulary/daily
+router.get('/daily', async (req, res, next) => {
+  try {
+    const word = await getWordOfTheDay();
+    res.json(word);
+  } catch (err) { next(err); }
+});
+
+// POST /api/vocabulary/ai/explain
+router.post('/ai/explain', async (req, res, next) => {
+  try {
+    const { word, level } = req.body || {};
+    const result = await explainWordWithAi(word, level);
+    res.json(result);
+  } catch (err) { next(err); }
+});
+
+// POST /api/vocabulary/ai/compare
+router.post('/ai/compare', async (req, res, next) => {
+  try {
+    const { word1, word2 } = req.body || {};
+    const result = await compareWordsWithAi(word1, word2);
+    res.json(result);
+  } catch (err) { next(err); }
+});
+
+// POST /api/vocabulary/ai/quiz
+router.post('/ai/quiz', async (req, res, next) => {
+  try {
+    const { category, difficulty, count } = req.body || {};
+    const quiz = await generateVocabQuiz({ category, difficulty, count });
+    res.json(quiz);
+  } catch (err) { next(err); }
+});
 
 // GET /api/vocabulary/notebook?userId=xxx
 router.get('/notebook', optionalAuth, async (req, res, next) => {

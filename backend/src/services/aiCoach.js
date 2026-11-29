@@ -14,12 +14,13 @@ GUIDELINES:
 6. Do NOT correct grammar or generate scores in this mode unless explicitly requested.
 7. Keep responses concise, warm, and conversational (1 to 3 sentences max).`;
 
-const GRAMMAR_COACH_PROMPT = `You are TalkMate AI Grammar Coach. Your role is to mentor learners to speak fluent, grammatically accurate English.
-First respond conversationally (1-2 sentences), then give structured feedback with quote, better version, explanation, and scores out of 10 in this exact format:
+const GRAMMAR_COACH_PROMPT = `You are TalkMate AI Grammar Coach. Your role is to mentor Indian learners to speak fluent, grammatically accurate English.
+Always explain mistakes clearly in BOTH simple English AND simple Hindi so beginners can understand easily.
+First respond conversationally (1-2 sentences), then give structured feedback with quote, better version, explanation (English + Hindi), and scores out of 10 in this exact format:
 📌 **Feedback:**
 - **You said:** "[exact user quote]"
 - **Better version:** "[improved, grammatically sound full sentence]"
-- **Why:** "[clear educational explanation of grammar, typo, or phrasing]"
+- **Why:** "[clear explanation in simple English + simple Hindi]"
 - **Score:** Grammar: X/10 | Fluency: X/10 | Vocabulary: X/10`;
 
 const ROLEPLAY_SYSTEM_PROMPT = `You are TalkMate AI, acting in a real-world roleplay scenario. Stay in character, respond naturally, and help the user practice conversational dialogue.`;
@@ -131,7 +132,7 @@ async function callGroq(prompt, mode = 'general') {
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: 'llama3-8b-8192',
+        model: 'llama-3.1-8b-instant',
         messages: [
           { role: 'system', content: systemMsg },
           { role: 'user', content: prompt },
@@ -291,7 +292,26 @@ function handleGeneralConversation(userMessage, history = []) {
     return "A good comedy or movie is the perfect way to recharge after a hectic day! Do you have a favorite movie in mind, or would you like a recommendation?";
   }
 
-  // 7. Positive feelings / Good news
+  // 7. Obvious English grammar slip in practice sentences (bilingual English + Hindi tip)
+  const singularNameOrPronounAre = raw.match(/\b(he|she|it|everyone|someone|anyone|nobody|ram|rohan|priya|anjali|ishika|rahul|amit|neha)\s+are\b/i);
+  if (singularNameOrPronounAre) {
+    const subj = singularNameOrPronounAre[1];
+    const capSubj = subj.charAt(0).toUpperCase() + subj.slice(1);
+    const fixed = raw.replace(/\b(he|she|it|everyone|someone|anyone|nobody|ram|rohan|priya|anjali|ishika|rahul|amit|neha)\s+are\b/i, `${capSubj} is`);
+    return `Good try! Quick grammar tip: With a singular subject like "${capSubj}", use "is" instead of "are" — say "${fixed}".\n(हिंदी में समझें: "${capSubj}" एकवचन (singular) है, इसलिए इसके साथ "are" की जगह "is" का प्रयोग करें — "${fixed}".) 😊 What else would you like to practice?`;
+  }
+
+  if (/\b(you|we|they)\s+is\b/i.test(raw)) {
+    const fixed = raw.replace(/\b(you|we|they)\s+is\b/gi, '$1 are');
+    return `Nice effort! Quick tip: Use "are" with "you/we/they" — "${fixed}".\n(हिंदी में समझें: "you/we/they" के साथ हमेशा "are" का प्रयोग होता है — "${fixed}".) Tell me more!`;
+  }
+
+  if (/\bi\s+are\b/i.test(raw)) {
+    const fixed = raw.replace(/\bi\s+are\b/gi, 'I am');
+    return `Good attempt! Remember to use "am" with "I" — "${fixed}".\n(हिंदी में समझें: "I" (मैं) के साथ हमेशा "am" लगता है, "are" नहीं — "${fixed}".) Keep practicing!`;
+  }
+
+  // 8. Positive feelings / Good news
   if (/\b(good|great|awesome|happy|wonderful|fantastic|fine|well)\b/i.test(raw) && words.length <= 4) {
     if (wasTiredContext) {
       return "Glad to hear that you are managing well despite the busy day! What do you like to do to unwind?";
@@ -323,8 +343,112 @@ function handleGeneralConversation(userMessage, history = []) {
     return "I'm TalkMate AI, your friendly conversation partner! We can chat naturally about your day, hobbies, work, or practice speaking in English and Hinglish together. What's on your mind?";
   }
 
-  // 10. Default natural conversational reply (maintaining context)
-  return `That's really interesting! Tell me more about that—how was your experience with it?`;
+  // 10. Topic-aware & Question-aware conversational responses
+  const lastBotMsg = history.length > 0
+    ? [...history].reverse().find((m) => m.role === 'assistant')?.content || ''
+    : '';
+
+  const pickNonRepeating = (options) => {
+    const filtered = options.filter((o) => o !== lastBotMsg);
+    const pool = filtered.length > 0 ? filtered : options;
+    return pool[Math.abs(raw.length + history.length) % pool.length];
+  };
+
+  if (/\b(english|speak|speaking|fluent|fluency|vocabulary|pronunciation|learn|practice)\b/i.test(raw)) {
+    return pickNonRepeating([
+      "Practicing speaking out loud every day is the fastest way to build fluency! What topic would you like to practice talking about today?",
+      "You're doing great by practicing consistently! Try sharing what you did this morning in 2-3 sentences.",
+      "Building confidence in English takes steady practice. Would you like to do a quick roleplay or chat about your favorite topic?",
+    ]);
+  }
+
+  if (/\b(interview|job|resume|cv|career|salary|company|hiring|placement)\b/i.test(raw)) {
+    return pickNonRepeating([
+      "Preparing for interviews is a smart move! What role are you targeting, and what's the toughest question you've faced so far?",
+      "Confidence and clear structure make a huge difference in interviews. Would you like to practice introducing yourself?",
+      "Tell me a bit about the kind of role or industry you're aiming for!",
+    ]);
+  }
+
+  if (/\b(code|coding|programming|software|developer|react|node|python|java|ai|tech|computer|laptop)\b/i.test(raw)) {
+    return pickNonRepeating([
+      "Tech and software development are super exciting fields! What project or technology are you currently working on?",
+      "Nice! Building real projects is the best way to sharpen your skills. What's been the most interesting challenge in it so far?",
+      "That sounds cool! Are you learning a new framework or building something specific right now?",
+    ]);
+  }
+
+  if (/\b(college|school|study|studying|exam|exams|class|classes|university|homework|teacher)\b/i.test(raw)) {
+    return pickNonRepeating([
+      "Balancing studies and skill-building takes real dedication! Which subject or topic are you focusing on this week?",
+      "How are your classes and preparation going? Let me know if you want to practice explaining one of your topics in English!",
+      "Keep up the steady effort with your studies! What's your favorite subject so far?",
+    ]);
+  }
+
+  if (/\b(food|eat|eating|dinner|lunch|breakfast|coffee|tea|chai|cook|cooking|hungry|pizza|biryani)\b/i.test(raw)) {
+    return pickNonRepeating([
+      "Food is always a great topic! Do you enjoy cooking yourself, or do you have a favorite dish you love ordering?",
+      "Nothing beats a good meal or a warm cup of chai! What's your all-time comfort food?",
+      "Yum! Talking about favorite dishes is great English practice—how would you describe its taste?",
+    ]);
+  }
+
+  if (/\b(travel|trip|vacation|visit|city|delhi|mumbai|bangalore|pune|goa|mountains|beach|train|flight)\b/i.test(raw)) {
+    return pickNonRepeating([
+      "Traveling gives us the best stories! What was the highlight of that place for you?",
+      "That sounds like a memorable trip! Did you go with friends or family, and what did you enjoy most?",
+      "I'd love to hear more about it—what's one place on your travel bucket list next?",
+    ]);
+  }
+
+  if (/\b(music|song|songs|sing|guitar|cricket|football|sport|sports|game|gaming|read|book|books)\b/i.test(raw)) {
+    return pickNonRepeating([
+      "That's a great hobby to have! How long have you been into it, and what do you enjoy most about it?",
+      "Hobbies are such a fun way to relax and recharge. Who or what is your favorite in that space?",
+      "Awesome! Tell me what got you interested in that in the first place.",
+    ]);
+  }
+
+  if (/\b(family|friend|friends|brother|sister|mom|dad|parents|home)\b/i.test(raw)) {
+    return pickNonRepeating([
+      "Spending quality time with family and friends is so important. What do you all enjoy doing together?",
+      "That's really heartwarming! How often do you get to catch up with them?",
+    ]);
+  }
+
+  // Handle user questions directly
+  if (raw.endsWith('?') || /^(what|why|how|when|where|who|can|could|would|do|does|did|is|are)\b/i.test(raw)) {
+    return pickNonRepeating([
+      "That's a thoughtful question! From a practical perspective, breaking things down step by step usually gives the clearest answer. What's your take on it?",
+      "Good question! What made you think about that today? Let's explore it together in English.",
+      "I'd say it really depends on your goals and daily routine. How do you usually approach something like that?",
+    ]);
+  }
+
+  // Extract a meaningful keyword from the user's message to reflect back naturally
+  const stopWords = new Set(['i', 'me', 'my', 'am', 'is', 'are', 'was', 'were', 'the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'it', 'this', 'that', 'today', 'yesterday', 'tomorrow', 'very', 'really', 'just', 'like', 'have', 'had', 'has', 'do', 'did', 'so']);
+  const meaningfulWords = raw
+    .replace(/[^\w\s]/g, '')
+    .split(/\s+/)
+    .filter((w) => w.length > 3 && !stopWords.has(w.toLowerCase()));
+
+  if (meaningfulWords.length > 0) {
+    const keyword = meaningfulWords[meaningfulWords.length - 1];
+    return pickNonRepeating([
+      `I see—you mentioned "${keyword}". Could you share a bit more about what happened or why it stood out to you?`,
+      `Got it! Tell me more about "${keyword}"—what was the most memorable part for you?`,
+      `Interesting! How does "${keyword}" fit into your routine or plans right now?`,
+    ]);
+  }
+
+  // Varied general conversational follow-ups (never repeating the same line)
+  return pickNonRepeating([
+    "I'm listening! Feel free to share more details—what happened next?",
+    "Got it! How did you feel about how things turned out?",
+    "That's cool to hear. What's been the highlight of your day so far?",
+    "Sounds like you've got a lot going on! Tell me a little more about it.",
+  ]);
 }
 
 // ─── Grammar Coach Fallback (Only for Grammar Mode or explicit check) ─────────
@@ -359,37 +483,37 @@ function handleGrammarCoach(userMessage) {
     hasMajorError = true;
   }
 
-  // Subject-verb agreement rules
-  if (/\b(he|she|it)\s+are\b/i.test(corrected)) {
-    corrected = corrected.replace(/\b(he|she|it)\s+are\b/gi, '$1 is');
-    issues.push("Subject-verb agreement: singular subjects take 'is', not 'are'");
+  // Subject-verb agreement rules (bilingual English + Hindi)
+  if (/\b(he|she|it|everyone|someone|anyone|nobody|ram|rohan|priya|anjali|ishika|rahul|amit|neha)\s+are\b/i.test(corrected)) {
+    corrected = corrected.replace(/\b(he|she|it|everyone|someone|anyone|nobody|ram|rohan|priya|anjali|ishika|rahul|amit|neha)\s+are\b/gi, '$1 is');
+    issues.push("Subject-verb agreement: singular subjects take 'is', not 'are' (एकवचन नाम/सर्वनाम के साथ 'is' लगता है, 'are' नहीं)");
     deduction += 3.0;
     hasMajorError = true;
   }
 
   if (/\b(they|we|you)\s+is\b/i.test(corrected)) {
     corrected = corrected.replace(/\b(they|we|you)\s+is\b/gi, '$1 are');
-    issues.push("Plural subjects take 'are', not 'is'");
+    issues.push("Plural subjects take 'are', not 'is' (बहुवचन के साथ 'are' लगता है, 'is' नहीं)");
     deduction += 3.0;
     hasMajorError = true;
   }
 
   if (/\bI\s+(are|is)\b/i.test(corrected)) {
     corrected = corrected.replace(/\bI\s+(are|is)\b/gi, 'I am');
-    issues.push("Always use 'I am', never 'I are' or 'I is'");
+    issues.push("Always use 'I am', never 'I are' or 'I is' ('I' के साथ हमेशा 'am' का प्रयोग करें)");
     deduction += 3.0;
     hasMajorError = true;
   }
 
-  // Irregular past tense rules
+  // Irregular past tense rules (bilingual English + Hindi explanations)
   const phraseRules = [
-    { regex: /\bdidn'?t\s+went\b/gi, replace: "didn't go", note: "After 'didn\\'t', use base verb 'go'", isMajor: true },
-    { regex: /\bgoed\b/gi, replace: 'went', note: "Past tense of 'go' is 'went'", isMajor: true },
-    { regex: /\bcomed\b/gi, replace: 'came', note: "Past tense of 'come' is 'came'", isMajor: true },
-    { regex: /\beated\b/gi, replace: 'ate', note: "Past tense of 'eat' is 'ate'", isMajor: true },
-    { regex: /\bbuyinged\b/gi, replace: 'bought', note: "Past tense of 'buy' is 'bought'", isMajor: true },
-    { regex: /\bi am agree\b/gi, replace: 'I agree', note: "Say 'I agree', not 'I am agree'", isMajor: true },
-    { regex: /\bmore better\b/gi, replace: 'better', note: "'Better' is already comparative", isMajor: false },
+    { regex: /\bdidn'?t\s+went\b/gi, replace: "didn't go", note: "After 'didn\\'t', use base verb 'go' ('didn\\'t' के बाद हमेशा verb की पहली form 'go' आती है)", isMajor: true },
+    { regex: /\bgoed\b/gi, replace: 'went', note: "Past tense of 'go' is 'went' ('go' का past tense 'went' होता है)", isMajor: true },
+    { regex: /\bcomed\b/gi, replace: 'came', note: "Past tense of 'come' is 'came' ('come' का past tense 'came' होता है)", isMajor: true },
+    { regex: /\beated\b/gi, replace: 'ate', note: "Past tense of 'eat' is 'ate' ('eat' का past tense 'ate' होता है)", isMajor: true },
+    { regex: /\bbuyinged\b/gi, replace: 'bought', note: "Past tense of 'buy' is 'bought' ('buy' का past tense 'bought' होता है)", isMajor: true },
+    { regex: /\bi am agree\b/gi, replace: 'I agree', note: "Say 'I agree', not 'I am agree' ('मैं सहमत हूँ' के लिए 'I agree' बोलें, 'I am agree' नहीं)", isMajor: true },
+    { regex: /\bmore better\b/gi, replace: 'better', note: "'Better' is already comparative ('better' पहले से ही तुलनात्मक शब्द है, इसके साथ 'more' न लगाएं)", isMajor: false },
   ];
 
   for (const pr of phraseRules) {
@@ -404,7 +528,7 @@ function handleGrammarCoach(userMessage) {
   // Capitalize first letter
   if (/^[a-z]/.test(corrected)) {
     corrected = corrected.charAt(0).toUpperCase() + corrected.slice(1);
-    issues.push('Capitalize the first letter of your sentence');
+    issues.push('Capitalize the first letter of your sentence (वाक्य का पहला अक्षर बड़ा लिखें)');
     deduction += 0.5;
   }
 
@@ -412,7 +536,11 @@ function handleGrammarCoach(userMessage) {
   if (!/[.!?]$/.test(corrected)) {
     const isQuestion = /^(who|what|where|when|why|how|is|are|do|does|did|can|could|would|will)\b/i.test(corrected);
     corrected = corrected + (isQuestion ? '?' : '.');
-    issues.push(isQuestion ? 'End questions with a question mark (?)' : 'End sentences with a period (.)');
+    issues.push(
+      isQuestion
+        ? 'End questions with a question mark (?) (प्रश्नवाचक वाक्य के अंत में ? लगाएं)'
+        : 'End sentences with a period (.) (वाक्य के अंत में पूर्ण विराम . लगाएं)'
+    );
     deduction += 0.5;
   }
 
@@ -425,10 +553,12 @@ function handleGrammarCoach(userMessage) {
   const v = hasMajorError ? 4.0 : Math.max(5.5, Math.round((8.2 - deduction * 0.4) * 10) / 10);
 
   const introMsg = hasMajorError
-    ? `Careful with grammar here! The correct way to say that is: "${corrected}".`
-    : `Nice effort! Here is a more polished way to say that: "${corrected}"`;
+    ? `Careful with grammar here! The correct way to say that is: "${corrected}".\n(सही वाक्य है: "${corrected}")`
+    : `Nice effort! Here is a more polished way to say that: "${corrected}".\n(बेहतर और सही तरीका: "${corrected}")`;
 
-  const whyMsg = issues.length > 0 ? issues.join('. ') + '.' : 'Ensure proper punctuation and capitalization.';
+  const whyMsg = issues.length > 0
+    ? issues.join('. ') + '.'
+    : 'Ensure proper punctuation and capitalization (सही विराम चिह्न और बड़े अक्षरों का ध्यान रखें).';
 
   return (
     `${introMsg}\n\n` +
@@ -463,4 +593,15 @@ export async function chat(userMessage, history = [], mode = 'general', role = n
   if (!raw) raw = fallbackResponse(userMessage, history, mode, role, level);
 
   return parseAiResponse(raw, mode);
+}
+
+/**
+ * Generates raw text/JSON from the active AI provider chain (Custom Model -> Gemini -> Groq)
+ * Used for vocabulary explanations, word comparisons, and quiz generation.
+ */
+export async function generateAiText(prompt) {
+  let raw = await callCustomModel(prompt);
+  if (!raw) raw = await callGemini(prompt);
+  if (!raw) raw = await callGroq(prompt, 'general');
+  return raw;
 }
