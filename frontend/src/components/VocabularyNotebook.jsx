@@ -16,6 +16,7 @@ import {
   compareVocabularyWords,
   generateVocabularyQuiz
 } from '../api/client';
+import { speakBilingualText } from '../utils/speech';
 
 export default function VocabularyNotebook({ currentUser }) {
   const [activeTab, setActiveTab] = useState('explore'); // 'explore' | 'daily' | 'ai' | 'saved'
@@ -157,11 +158,7 @@ export default function VocabularyNotebook({ currentUser }) {
   }, [toast]);
 
   const playPronunciation = (word) => {
-    if (!window.speechSynthesis || !word) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(word);
-    utterance.lang = 'en-US';
-    window.speechSynthesis.speak(utterance);
+    speakBilingualText(word, { rate: 0.95 });
   };
 
   const isWordSaved = (word) => {

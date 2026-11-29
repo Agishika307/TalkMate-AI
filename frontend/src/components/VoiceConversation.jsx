@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Mic, MicOff, Send, Volume2, VolumeX, Sparkles, Bot, User, Copy, Check, RotateCcw, MessageSquare, BookOpen, Mic as MicIcon, Drama } from 'lucide-react';
 import FeedbackCard from './FeedbackCard';
 import { sendChatMessage, startConversationSession, endConversationSession } from '../api/client';
+import { speakBilingualText } from '../utils/speech';
 
 export default function VoiceConversation({ currentUser }) {
   const [messages, setMessages] = useState([
@@ -123,21 +124,13 @@ export default function VoiceConversation({ currentUser }) {
   };
 
   const speakText = (text) => {
-    if (!isAudioEnabled || !window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-
-    // Clean markdown and coaching headers before speaking
-    const clean = text.replace(/[*#_`]/g, '').replace(/📌.*$/s, '').replace(/📝.*$/s, '').trim();
-    const utterance = new SpeechSynthesisUtterance(clean);
-    utterance.rate = 1.0;
-    utterance.pitch = 1.0;
-    utterance.lang = 'en-US';
-
-    utterance.onstart = () => setStatus('speaking');
-    utterance.onend = () => setStatus('idle');
-    utterance.onerror = () => setStatus('idle');
-
-    window.speechSynthesis.speak(utterance);
+    if (!isAudioEnabled) return;
+    speakBilingualText(text, {
+      rate: 0.98,
+      onStart: () => setStatus('speaking'),
+      onEnd: () => setStatus('idle'),
+      onError: () => setStatus('idle'),
+    });
   };
 
   const handleSendMessage = async (textToSend) => {

@@ -9,6 +9,7 @@ import {
   generateResumeInterviewQuestions,
   evaluateInterviewSessionApi
 } from '../api/client';
+import { speakBilingualText } from '../utils/speech';
 
 export default function MockInterview({ currentUser }) {
   const [roles, setRoles] = useState([
@@ -56,12 +57,7 @@ export default function MockInterview({ currentUser }) {
   }, []);
 
   const speakQuestion = (text) => {
-    if (!window.speechSynthesis || !text) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'en-US';
-    utterance.rate = 0.98;
-    window.speechSynthesis.speak(utterance);
+    speakBilingualText(text, { rate: 0.98 });
   };
 
   const handleFileChange = (e) => {
